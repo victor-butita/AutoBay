@@ -9,16 +9,16 @@ const route = useRoute()
 const router = useRouter()
 
 const nav = [
-  { name: 'Dashboard', to: '/', match: ['dashboard'] },
-  { name: 'Reception', to: '/reception', match: ['reception'] },
-  { name: 'Workshop', to: '/workshop', match: ['workshop'] },
-  { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'] },
-  { name: 'Inventory', to: '/inventory', match: ['inventory'] },
-  { name: 'Procurement', to: '/procurement', match: ['procurement'] },
-  { name: 'POS', to: '/billing', match: ['billing'] },
-  { name: 'Analytics', to: '/analytics', match: ['analytics'] },
-  { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'] },
-  { name: 'Vehicles', to: '/vehicles', match: ['vehicles'] },
+  { name: 'Dashboard', to: '/app', match: ['dashboard'] },
+  { name: 'Reception', to: '/app/reception', match: ['reception'] },
+  { name: 'Workshop', to: '/app/workshop', match: ['workshop'] },
+  { name: 'Job cards', to: '/app/jobs', match: ['jobs', 'job-detail'] },
+  { name: 'Inventory', to: '/app/inventory', match: ['inventory'] },
+  { name: 'Procurement', to: '/app/procurement', match: ['procurement'] },
+  { name: 'POS', to: '/app/billing', match: ['billing'] },
+  { name: 'Analytics', to: '/app/analytics', match: ['analytics'] },
+  { name: 'Customers', to: '/app/customers', match: ['customers', 'customer-detail'] },
+  { name: 'Vehicles', to: '/app/vehicles', match: ['vehicles'] },
 ]
 
 const activeName = computed(() => String(route.name ?? ''))
@@ -33,7 +33,7 @@ function isActive(match: string[]) {
 
 async function onLogout() {
   await auth.logout()
-  await router.push({ name: 'login' })
+  await router.push({ name: 'landing' })
 }
 </script>
 

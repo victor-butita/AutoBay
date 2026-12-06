@@ -63,6 +63,11 @@ npm run dev
 
 App: [http://127.0.0.1:5173](http://127.0.0.1:5173)
 
+- Public landing: `/`
+- Customer portal (after login): `/portal`
+- Staff workspace: `/app`
+- Login: `/login` (supports `intent` + `redirect` from landing CTAs)
+
 Vite proxies `/api` to the backend.
 
 ### Default logins

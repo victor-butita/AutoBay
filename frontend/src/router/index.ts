@@ -7,13 +7,19 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: '/',
+      name: 'landing',
+      component: () => import('@/views/LandingView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
       meta: { public: true },
     },
     {
-      path: '/',
+      path: '/app',
       component: () => import('@/layouts/AdminLayout.vue'),
       meta: { requiresAuth: true, staffOnly: true },
       children: [
@@ -116,6 +122,43 @@ const router = createRouter({
         },
       ],
     },
+    // Legacy staff paths → /app/*
+    {
+      path: '/reception',
+      redirect: '/app/reception',
+    },
+    {
+      path: '/workshop',
+      redirect: '/app/workshop',
+    },
+    {
+      path: '/jobs/:pathMatch(.*)*',
+      redirect: (to) => `/app/jobs${to.params.pathMatch ? `/${Array.isArray(to.params.pathMatch) ? to.params.pathMatch.join('/') : to.params.pathMatch}` : ''}`,
+    },
+    {
+      path: '/customers/:pathMatch(.*)*',
+      redirect: (to) => `/app/customers${to.params.pathMatch ? `/${Array.isArray(to.params.pathMatch) ? to.params.pathMatch.join('/') : to.params.pathMatch}` : ''}`,
+    },
+    {
+      path: '/vehicles',
+      redirect: '/app/vehicles',
+    },
+    {
+      path: '/inventory',
+      redirect: '/app/inventory',
+    },
+    {
+      path: '/procurement',
+      redirect: '/app/procurement',
+    },
+    {
+      path: '/billing',
+      redirect: '/app/billing',
+    },
+    {
+      path: '/analytics',
+      redirect: '/app/analytics',
+    },
   ],
 })
 
@@ -133,14 +176,20 @@ router.beforeEach(async (to) => {
           return true
         }
       }
-      if (auth.isStaff) return { name: 'dashboard' }
-      return { name: 'portal-home' }
+      // Stay on landing if they explicitly opened it while logged out path... when logged in, send to workspace.
+      if (to.name === 'landing') {
+        return auth.isStaff ? { name: 'dashboard' } : { name: 'portal-home' }
+      }
+      if (to.name === 'login') {
+        if (auth.isStaff) return { name: 'dashboard' }
+        return { name: 'portal-home' }
+      }
     }
     return true
   }
 
   if (!hasToken) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return { name: 'login', query: { redirect: to.fullPath, intent: to.meta.portalOnly ? 'portal' : 'staff' } }
   }
 
   if (!auth.user) {
