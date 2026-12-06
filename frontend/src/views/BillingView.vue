@@ -614,11 +614,11 @@ onBeforeUnmount(() => stopPoll())
     <p v-if="flash" class="rounded-2xl bg-[#eef5ef] px-4 py-3 text-sm font-medium text-[#1a3a1f]">{{ flash }}</p>
 
     <!-- Idle -->
-    <section v-if="stage === 'idle'" class="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+    <section v-if="stage === 'idle'">
       <div class="ab-panel overflow-hidden">
         <div class="border-b border-[#e8dfc4] bg-[#faf7f0] px-5 py-4">
           <p class="font-display text-lg font-semibold">Open tickets</p>
-          <p class="text-sm text-black/50">Tap to resume collection — cart and tender stay on one screen.</p>
+          <p class="text-sm text-black/50">Tap a ticket to collect, or search plate / job card above.</p>
         </div>
         <div v-if="openInvoices.length" class="divide-y divide-[#efe6cf]">
           <button
@@ -640,15 +640,6 @@ onBeforeUnmount(() => stopPoll())
         </div>
         <p v-else class="px-5 py-14 text-center text-black/45">No open invoices. Search a job to start.</p>
       </div>
-      <aside class="ab-panel space-y-3 bg-black p-5 text-[#f7f3e8]">
-        <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#e8c547]">Speed tips</p>
-        <ul class="space-y-2 text-sm text-white/75">
-          <li>Keep cart visible while tendering</li>
-          <li>Use Exact + KES chips for cash</li>
-          <li>Download PDF receipt after pay</li>
-          <li>M-Pesa stays pending until verified</li>
-        </ul>
-      </aside>
     </section>
 
     <!-- Active register -->
