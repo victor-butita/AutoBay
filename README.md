@@ -6,18 +6,19 @@ AutoBay digitises automotive service operations for garage staff and vehicle own
 
 ## Status
 
-**Phase 1 foundation is in progress / runnable locally**
+**Phase 1–2 runnable locally**
 
-Completed in this phase:
+Completed:
 
 - FastAPI backend with JWT auth, refresh tokens and RBAC
 - SQLite persistence via SQLAlchemy + Alembic (MariaDB later)
-- Customer CRM and vehicle registry APIs
-- Vue 3 admin portal: login, dashboard, customers, vehicles
+- Customer CRM and vehicle registry
+- Vehicle reception → job cards → status machine → workshop board
+- Redesigned Vue admin UI (Syne/Manrope, dark operations rail, reception wizard)
 - Seeded owner and advisor accounts
 - Host Africa deployment notes
 
-Still pending (later phases): job cards, inspections, quotations, customer portal, inventory, POS/M-Pesa.
+Still pending: quotations/approvals, customer portal, inventory, POS/M-Pesa, analytics.
 
 ## Stack
 

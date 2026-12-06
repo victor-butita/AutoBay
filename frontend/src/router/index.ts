@@ -23,6 +23,26 @@ const router = createRouter({
           component: () => import('@/views/DashboardView.vue'),
         },
         {
+          path: 'reception',
+          name: 'reception',
+          component: () => import('@/views/ReceptionView.vue'),
+        },
+        {
+          path: 'workshop',
+          name: 'workshop',
+          component: () => import('@/views/WorkshopView.vue'),
+        },
+        {
+          path: 'jobs',
+          name: 'jobs',
+          component: () => import('@/views/JobsView.vue'),
+        },
+        {
+          path: 'jobs/:id',
+          name: 'job-detail',
+          component: () => import('@/views/JobDetailView.vue'),
+        },
+        {
           path: 'customers',
           name: 'customers',
           component: () => import('@/views/CustomersView.vue'),

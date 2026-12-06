@@ -18,6 +18,9 @@ PERMISSIONS = [
     ("vehicles.read", "View vehicles"),
     ("vehicles.create", "Create vehicles"),
     ("vehicles.update", "Update vehicles"),
+    ("work_orders.read", "View work orders and workshop board"),
+    ("work_orders.create", "Create reception / job cards"),
+    ("work_orders.update", "Update work order status and notes"),
     ("portal.self", "Access own customer portal data"),
 ]
 
@@ -33,6 +36,9 @@ ROLE_PERMISSIONS = {
         "vehicles.read",
         "vehicles.create",
         "vehicles.update",
+        "work_orders.read",
+        "work_orders.create",
+        "work_orders.update",
     ],
     "service_advisor": [
         "customers.read",
@@ -41,6 +47,9 @@ ROLE_PERMISSIONS = {
         "vehicles.read",
         "vehicles.create",
         "vehicles.update",
+        "work_orders.read",
+        "work_orders.create",
+        "work_orders.update",
     ],
     "customer": ["portal.self", "vehicles.read"],
 }

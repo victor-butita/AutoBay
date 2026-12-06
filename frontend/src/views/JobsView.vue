@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { getErrorMessage, http } from '@/api/http'
+import PageHero from '@/components/ui/PageHero.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import type { WorkOrder, WorkOrderListResponse } from '@/types/api'
+
+const router = useRouter()
+const items = ref<WorkOrder[]>([])
+const total = ref(0)
+const search = ref('')
+const loading = ref(false)
+const error = ref<string | null>(null)
+
+async function loadJobs() {
+  loading.value = true
+  error.value = null
+  try {
+    const { data } = await http.get<WorkOrderListResponse>('/work-orders', {
+      params: { page: 1, page_size: 50, search: search.value || undefined },
+    })
+    items.value = data.items
+    total.value = data.total
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to load job cards')
+  } finally {
+    loading.value = false
+  }
+}
+
+let searchTimer: number | undefined
+watch(search, () => {
+  window.clearTimeout(searchTimer)
+  searchTimer = window.setTimeout(() => void loadJobs(), 250)
+})
+
+onMounted(() => void loadJobs())
+</script>
+
+<template>
+  <div class="space-y-6">
+    <PageHero
+      eyebrow="Work orders"
+      title="Job cards"
+      :subtitle="`${total} job cards in the system of record.`"
+    >
+      <template #actions>
+        <RouterLink class="ab-btn ab-btn-primary" :to="{ name: 'reception' }">New reception</RouterLink>
+      </template>
+    </PageHero>
+
+    <section class="ab-panel p-4 sm:p-5">
+      <input v-model="search" class="ab-input" type="search" placeholder="Search job number, plate, customer or issue…" />
+      <p v-if="error" class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
+      <p v-if="loading" class="mt-4 text-sm text-ink-500">Loading…</p>
+      <div v-else class="ab-table-wrap mt-4">
+        <table class="ab-table">
+          <thead>
+            <tr>
+              <th>Job card</th>
+              <th>Vehicle</th>
+              <th>Customer</th>
+              <th>Issue</th>
+              <th>Priority</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="job in items"
+              :key="job.id"
+              class="clickable"
+              @click="router.push({ name: 'job-detail', params: { id: job.id } })"
+            >
+              <td class="font-semibold text-ink-950">{{ job.job_card_number }}</td>
+              <td class="font-display font-bold tracking-wide">{{ job.vehicle_registration }}</td>
+              <td>{{ job.customer_name }}</td>
+              <td class="max-w-[16rem] truncate">{{ job.reported_issue }}</td>
+              <td>{{ job.priority }}</td>
+              <td><StatusBadge :status="job.status" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="!items.length" class="py-10 text-center text-ink-500">No job cards yet.</p>
+      </div>
+    </section>
+  </div>
+</template>

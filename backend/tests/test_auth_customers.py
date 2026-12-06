@@ -32,8 +32,11 @@ def test_login_and_me() -> None:
 
 
 def test_customer_and_vehicle_flow() -> None:
+    import time
+
     headers = _login()
-    phone = "+254711000999"
+    suffix = str(int(time.time() * 1000))[-7:]
+    phone = f"+25471{suffix}"
     customer = client.post(
         "/api/v1/customers",
         headers=headers,
@@ -41,19 +44,20 @@ def test_customer_and_vehicle_flow() -> None:
             "first_name": "Test",
             "last_name": "Driver",
             "phone": phone,
-            "email": "testdriver@example.com",
+            "email": f"testdriver{suffix}@example.com",
             "city": "Nairobi",
         },
     )
     assert customer.status_code == 201, customer.text
     customer_id = customer.json()["id"]
 
+    plate = f"KDB{suffix[-3:]}Z"
     vehicle = client.post(
         "/api/v1/vehicles",
         headers=headers,
         json={
             "customer_id": customer_id,
-            "registration_number": "KDB 999Z",
+            "registration_number": plate,
             "make": "Subaru",
             "model": "Forester",
             "year": 2020,
@@ -62,7 +66,7 @@ def test_customer_and_vehicle_flow() -> None:
         },
     )
     assert vehicle.status_code == 201, vehicle.text
-    assert vehicle.json()["registration_number"] == "KDB999Z"
+    assert vehicle.json()["registration_number"] == plate.replace(" ", "").upper()
 
     listed = client.get("/api/v1/customers", headers=headers, params={"search": "Driver"})
     assert listed.status_code == 200

@@ -1,23 +1,32 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { http } from '@/api/http'
+import PageHero from '@/components/ui/PageHero.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useAuthStore } from '@/stores/auth'
-import type { CustomerListResponse, VehicleListResponse } from '@/types/api'
+import type { CustomerListResponse, VehicleListResponse, WorkOrder, WorkOrderListResponse } from '@/types/api'
 
 const auth = useAuthStore()
+const loading = ref(true)
 const customerTotal = ref(0)
 const vehicleTotal = ref(0)
-const loading = ref(true)
+const activeJobs = ref(0)
+const recentJobs = ref<WorkOrder[]>([])
+
+const firstName = computed(() => auth.user?.full_name?.split(' ')[0] || 'there')
 
 onMounted(async () => {
   try {
-    const [customers, vehicles] = await Promise.all([
+    const [customers, vehicles, jobs] = await Promise.all([
       http.get<CustomerListResponse>('/customers', { params: { page: 1, page_size: 1 } }),
       http.get<VehicleListResponse>('/vehicles', { params: { page: 1, page_size: 1 } }),
+      http.get<WorkOrderListResponse>('/work-orders', { params: { page: 1, page_size: 6 } }),
     ])
     customerTotal.value = customers.data.total
     vehicleTotal.value = vehicles.data.total
+    recentJobs.value = jobs.data.items
+    activeJobs.value = jobs.data.items.filter((j) => !['COLLECTED', 'CANCELLED'].includes(j.status)).length
   } finally {
     loading.value = false
   }
@@ -26,44 +35,75 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <section>
-      <p class="text-sm uppercase tracking-[0.2em] text-slate-500">Overview</p>
-      <h2 class="mt-1 text-3xl font-semibold text-navy-900">Welcome back, {{ auth.user?.full_name?.split(' ')[0] }}</h2>
-      <p class="mt-2 max-w-2xl text-ink-700">
-        Phase 1 foundation is live: authentication, roles, customer CRM and vehicle registry on SQLite, ready for Host Africa deployment.
-      </p>
+    <PageHero
+      eyebrow="Operations pulse"
+      :title="`Good day, ${firstName}.`"
+      subtitle="Track intake, workshop movement and customer readiness from one calm command surface."
+    >
+      <template #actions>
+        <RouterLink class="ab-btn ab-btn-primary" :to="{ name: 'reception' }">Open reception</RouterLink>
+        <RouterLink class="ab-btn ab-btn-dark" :to="{ name: 'workshop' }">Workshop board</RouterLink>
+      </template>
+    </PageHero>
+
+    <section class="grid gap-4 md:grid-cols-3">
+      <article class="ab-panel ab-fade-up overflow-hidden p-5">
+        <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-ink-500">Customers</p>
+        <p class="font-display mt-4 text-5xl font-extrabold text-ink-950">{{ loading ? '—' : customerTotal }}</p>
+        <p class="mt-2 text-sm text-ink-500">Active CRM registry</p>
+      </article>
+      <article class="ab-panel ab-fade-up ab-fade-up-delay-1 overflow-hidden p-5">
+        <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-ink-500">Vehicles</p>
+        <p class="font-display mt-4 text-5xl font-extrabold text-ink-950">{{ loading ? '—' : vehicleTotal }}</p>
+        <p class="mt-2 text-sm text-ink-500">In the fleet book</p>
+      </article>
+      <article class="ab-panel ab-fade-up ab-fade-up-delay-2 relative overflow-hidden p-5">
+        <div class="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-signal/15 blur-2xl" />
+        <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-ink-500">Live jobs</p>
+        <p class="font-display mt-4 text-5xl font-extrabold text-ink-950">{{ loading ? '—' : activeJobs }}</p>
+        <p class="mt-2 text-sm text-ink-500">On the floor now</p>
+      </article>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-sm text-slate-500">Customers</p>
-        <p class="mt-3 text-4xl font-semibold text-navy-900">{{ loading ? '—' : customerTotal }}</p>
-      </article>
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-sm text-slate-500">Vehicles</p>
-        <p class="mt-3 text-4xl font-semibold text-navy-900">{{ loading ? '—' : vehicleTotal }}</p>
-      </article>
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-1">
-        <p class="text-sm text-slate-500">Your roles</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <span
-            v-for="role in auth.user?.roles ?? []"
-            :key="role"
-            class="rounded-full bg-surface-100 px-3 py-1 text-xs font-medium uppercase tracking-wide text-navy-800"
-          >
-            {{ role.replaceAll('_', ' ') }}
-          </span>
+    <section class="ab-panel ab-fade-up ab-fade-up-delay-3 p-5">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-2xl font-bold text-ink-950">Recent job cards</h2>
+          <p class="text-sm text-ink-500">Latest reception and workshop movement</p>
         </div>
-      </article>
-    </section>
+        <RouterLink class="ab-btn ab-btn-ghost" :to="{ name: 'jobs' }">View all</RouterLink>
+      </div>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 class="text-lg font-semibold text-navy-900">Next build priorities</h3>
-      <ul class="mt-3 list-disc space-y-2 pl-5 text-ink-700">
-        <li>Vehicle reception and job cards</li>
-        <li>Inspections and quotations with customer approval</li>
-        <li>Customer portal and appointment booking</li>
-      </ul>
+      <div class="ab-table-wrap">
+        <table class="ab-table">
+          <thead>
+            <tr>
+              <th>Job</th>
+              <th>Vehicle</th>
+              <th>Customer</th>
+              <th>Issue</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="job in recentJobs"
+              :key="job.id"
+              class="clickable"
+              @click="$router.push({ name: 'job-detail', params: { id: job.id } })"
+            >
+              <td class="font-semibold text-ink-950">{{ job.job_card_number }}</td>
+              <td>{{ job.vehicle_registration }}</td>
+              <td>{{ job.customer_name }}</td>
+              <td class="max-w-[18rem] truncate">{{ job.reported_issue }}</td>
+              <td><StatusBadge :status="job.status" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="!loading && !recentJobs.length" class="py-10 text-center text-ink-500">
+          No job cards yet — start with a reception.
+        </p>
+      </div>
     </section>
   </div>
 </template>
