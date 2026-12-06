@@ -107,7 +107,7 @@ onMounted(() => void load())
     <template v-else-if="job">
       <section class="ab-fade-up overflow-hidden rounded-[1.75rem] bg-ink-950 text-white shadow-xl shadow-ink-950/20">
         <div class="relative px-6 py-8">
-          <div class="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-signal/20 blur-3xl" />
+          <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-blue-500/15 blur-3xl" />
           <div class="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p class="text-xs font-extrabold uppercase tracking-[0.22em] text-white/40">Job card</p>

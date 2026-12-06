@@ -152,7 +152,7 @@ onMounted(() => void searchCustomers())
               v-for="customer in customers"
               :key="customer.id"
               class="rounded-2xl border p-4 text-left transition"
-              :class="selectedCustomer?.id === customer.id ? 'border-signal bg-orange-50 shadow-sm' : 'border-ink-900/8 bg-white hover:border-ink-900/20'"
+              :class="selectedCustomer?.id === customer.id ? 'border-signal bg-blue-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'"
               type="button"
               @click="selectCustomer(customer)"
             >
@@ -174,7 +174,7 @@ onMounted(() => void searchCustomers())
               v-for="vehicle in vehicles"
               :key="vehicle.id"
               class="rounded-2xl border p-4 text-left transition"
-              :class="selectedVehicle?.id === vehicle.id ? 'border-signal bg-orange-50' : 'border-ink-900/8 bg-white hover:border-ink-900/20'"
+              :class="selectedVehicle?.id === vehicle.id ? 'border-signal bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'"
               type="button"
               @click="selectedVehicle = vehicle"
             >
@@ -224,7 +224,7 @@ onMounted(() => void searchCustomers())
                   v-for="(mark, idx) in fuelMarks"
                   :key="mark"
                   class="rounded-xl border px-2 py-3 text-center text-sm font-bold transition"
-                  :class="form.fuel_level === fuelValues[idx] ? 'border-signal bg-orange-50 text-signal-dark' : 'border-ink-900/10 bg-white text-ink-500'"
+                  :class="form.fuel_level === fuelValues[idx] ? 'border-signal bg-blue-50 text-signal-dark' : 'border-slate-200 bg-white text-slate-500'"
                   type="button"
                   @click="form.fuel_level = fuelValues[idx]"
                 >
@@ -313,7 +313,7 @@ onMounted(() => void searchCustomers())
 
     <section v-else class="ab-panel ab-fade-up overflow-hidden">
       <div class="bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 px-6 py-10 text-white">
-        <p class="text-xs font-extrabold uppercase tracking-[0.22em] text-aqua">Reception complete</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">Reception complete</p>
         <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">{{ created?.job_card_number }}</h2>
         <p class="mt-3 max-w-xl text-white/65">
           {{ created?.vehicle_registration }} is now on the floor as {{ created?.status.replaceAll('_', ' ').toLowerCase() }}.

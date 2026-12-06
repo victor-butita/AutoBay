@@ -91,7 +91,7 @@ def seed_reference_data() -> None:
             owner = User(
                 email=owner_email,
                 phone="+254700000001",
-                full_name="AutoBay Owner",
+                full_name="Victor Owner",
                 hashed_password=hash_password("ChangeMe123!"),
                 is_active=True,
                 is_staff=True,

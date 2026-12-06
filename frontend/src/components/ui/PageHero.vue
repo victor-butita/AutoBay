@@ -8,14 +8,14 @@ defineProps<{
 
 <template>
   <section class="ab-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div class="max-w-3xl">
-      <p v-if="eyebrow" class="text-[0.72rem] font-extrabold uppercase tracking-[0.22em] text-ink-500">
+    <div class="max-w-2xl">
+      <p v-if="eyebrow" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
         {{ eyebrow }}
       </p>
-      <h1 class="font-display mt-2 text-4xl font-extrabold tracking-tight text-ink-950 sm:text-5xl">
+      <h1 class="font-display mt-1.5 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
         {{ title }}
       </h1>
-      <p v-if="subtitle" class="mt-3 max-w-2xl text-base leading-relaxed text-ink-500">
+      <p v-if="subtitle" class="mt-2 max-w-xl text-sm leading-relaxed text-slate-500 sm:text-base">
         {{ subtitle }}
       </p>
     </div>

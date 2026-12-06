@@ -9,15 +9,19 @@ const route = useRoute()
 const router = useRouter()
 
 const nav = [
-  { name: 'Overview', to: '/', match: ['dashboard'], hint: 'Pulse' },
-  { name: 'Reception', to: '/reception', match: ['reception'], hint: 'Intake' },
-  { name: 'Workshop', to: '/workshop', match: ['workshop'], hint: 'Board' },
-  { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'], hint: 'Work' },
-  { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'], hint: 'CRM' },
-  { name: 'Vehicles', to: '/vehicles', match: ['vehicles'], hint: 'Fleet' },
+  { name: 'Overview', to: '/', match: ['dashboard'] },
+  { name: 'Reception', to: '/reception', match: ['reception'] },
+  { name: 'Workshop', to: '/workshop', match: ['workshop'] },
+  { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'] },
+  { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'] },
+  { name: 'Vehicles', to: '/vehicles', match: ['vehicles'] },
 ]
 
 const activeName = computed(() => String(route.name ?? ''))
+const pageTitle = computed(() => {
+  const current = nav.find((item) => item.match.includes(activeName.value))
+  return current?.name || 'AutoBay'
+})
 
 function isActive(match: string[]) {
   return match.includes(activeName.value)
@@ -30,78 +34,62 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[280px_1fr]">
-    <aside class="relative overflow-hidden bg-ink-950 text-white lg:min-h-screen">
-      <div class="pointer-events-none absolute inset-0 opacity-70">
-        <div class="absolute -left-16 top-10 h-56 w-56 rounded-full bg-signal/20 blur-3xl" />
-        <div class="absolute bottom-10 right-0 h-64 w-64 rounded-full bg-aqua/10 blur-3xl" />
-        <div
-          class="absolute inset-0 opacity-30"
-          style="background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px); background-size: 36px 36px;"
-        />
-      </div>
-
-      <div class="relative px-5 py-6">
+  <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+    <aside class="border-r border-slate-800 bg-[#0f172a] text-slate-200 lg:min-h-screen">
+      <div class="px-5 py-5">
         <div class="flex items-center gap-3">
-          <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-signal to-signal-dark font-display text-lg font-extrabold shadow-lg shadow-signal/30">
-            A
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2f6fed] font-display text-sm font-bold text-white">
+            AB
           </div>
           <div>
-            <p class="font-display text-xl font-extrabold tracking-tight">AutoBay</p>
-            <p class="text-xs text-white/45">Garage operations</p>
-          </div>
-        </div>
-
-        <div class="mt-6 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-          <span class="ab-live-dot" />
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.16em] text-white/40">Floor status</p>
-            <p class="text-sm text-white/80">Systems online</p>
+            <p class="font-display text-lg font-semibold tracking-tight text-white">AutoBay</p>
+            <p class="text-xs text-slate-400">Garage operations</p>
           </div>
         </div>
       </div>
 
-      <nav class="relative space-y-1 px-3 pb-6">
+      <nav class="space-y-1 px-3 pb-4">
         <RouterLink
           v-for="item in nav"
           :key="item.to"
           :to="item.to"
-          class="group flex items-center justify-between rounded-2xl px-3 py-3 transition"
+          class="block rounded-xl px-3 py-2.5 text-sm font-medium transition"
           :class="
             isActive(item.match)
-              ? 'bg-white text-ink-950 shadow-lg shadow-black/20'
-              : 'text-white/65 hover:bg-white/8 hover:text-white'
+              ? 'bg-[#2f6fed] text-white'
+              : 'text-slate-300 hover:bg-white/5 hover:text-white'
           "
         >
-          <span class="font-semibold">{{ item.name }}</span>
-          <span
-            class="text-[0.65rem] font-extrabold uppercase tracking-[0.14em]"
-            :class="isActive(item.match) ? 'text-signal' : 'text-white/30 group-hover:text-white/50'"
-          >
-            {{ item.hint }}
-          </span>
+          {{ item.name }}
         </RouterLink>
       </nav>
 
-      <div class="relative mt-auto hidden px-5 pb-6 lg:block">
-        <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-          <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-white/35">Signed in</p>
-          <p class="mt-1 font-semibold">{{ auth.user?.full_name }}</p>
-          <p class="mt-1 text-sm text-white/45">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
-          <button class="ab-btn ab-btn-ghost mt-4 w-full !bg-white/10 !text-white !border-white/10" type="button" @click="onLogout">
+      <div class="mt-auto hidden px-4 pb-5 lg:block">
+        <div class="rounded-xl border border-white/10 bg-white/5 p-3">
+          <div class="flex items-center gap-2">
+            <span class="ab-live-dot" />
+            <p class="text-xs text-slate-400">Online</p>
+          </div>
+          <p class="mt-2 text-sm font-medium text-white">{{ auth.user?.full_name }}</p>
+          <p class="text-xs capitalize text-slate-400">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
+          <button
+            class="mt-3 w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/5"
+            type="button"
+            @click="onLogout"
+          >
             Sign out
           </button>
         </div>
       </div>
     </aside>
 
-    <div class="min-w-0">
-      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-ink-900/8 bg-white/70 px-5 py-4 backdrop-blur-xl">
+    <div class="min-w-0 bg-[#f3f5f8]">
+      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-5 py-3.5 backdrop-blur">
         <div>
-          <p class="text-xs font-extrabold uppercase tracking-[0.18em] text-ink-500">Nairobi workshop</p>
-          <p class="font-display text-lg font-bold text-ink-950">Command floor</p>
+          <p class="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">AutoBay</p>
+          <p class="font-display text-base font-semibold text-slate-900">{{ pageTitle }}</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
           <RouterLink class="ab-btn ab-btn-primary hidden sm:inline-flex" :to="{ name: 'reception' }">
             New reception
           </RouterLink>

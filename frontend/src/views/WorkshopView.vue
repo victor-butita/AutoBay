@@ -90,7 +90,7 @@ onMounted(() => void loadBoard())
                 <p class="font-display text-lg font-bold tracking-wide text-ink-950">{{ job.vehicle_registration }}</p>
                 <span
                   class="rounded-full px-2 py-0.5 text-[0.65rem] font-extrabold uppercase tracking-[0.08em]"
-                  :class="job.priority === 'HIGH' || job.priority === 'URGENT' ? 'bg-signal/15 text-signal-dark' : 'bg-ink-900/5 text-ink-500'"
+                  :class="job.priority === 'HIGH' || job.priority === 'URGENT' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'"
                 >
                   {{ job.priority }}
                 </span>
