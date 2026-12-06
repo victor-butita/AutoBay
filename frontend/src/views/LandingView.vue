@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
 import { garage } from '@/content/garage'
 
 const intents = [
@@ -27,27 +29,64 @@ const intents = [
     cta: 'View invoices',
   },
 ] as const
+
+const slideIndex = ref(0)
+const paused = ref(false)
+let timer: ReturnType<typeof setInterval> | null = null
+
+const slides = garage.slides
+const current = computed(() => slides[slideIndex.value] ?? slides[0])
+
+function goTo(index: number) {
+  const total = slides.length
+  slideIndex.value = ((index % total) + total) % total
+}
+
+function next() {
+  goTo(slideIndex.value + 1)
+}
+
+function prev() {
+  goTo(slideIndex.value - 1)
+}
+
+function startTimer() {
+  stopTimer()
+  timer = setInterval(() => {
+    if (!paused.value) next()
+  }, 5500)
+}
+
+function stopTimer() {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+onMounted(() => startTimer())
+onBeforeUnmount(() => stopTimer())
 </script>
 
 <template>
   <div class="landing min-h-screen bg-[#fcfbf8] text-black">
-    <header class="absolute inset-x-0 top-0 z-20">
+    <header class="absolute inset-x-0 top-0 z-30">
       <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black">
+          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black shadow-sm">
             AB
           </div>
           <div>
-            <p class="font-display text-lg font-semibold tracking-tight text-white">{{ garage.brand }}</p>
-            <p class="text-xs font-medium text-[#e8c547]">{{ garage.city }} · {{ garage.area }}</p>
+            <p class="font-display text-lg font-semibold tracking-tight text-black">{{ garage.brand }}</p>
+            <p class="text-xs font-medium text-[#b8962d]">{{ garage.city }} · {{ garage.area }}</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <a class="hidden rounded-full px-3 py-2 text-sm font-semibold text-white/85 hover:text-white sm:inline" :href="`tel:${garage.phoneTel}`">
+          <a class="hidden rounded-full px-3 py-2 text-sm font-semibold text-black/70 hover:text-black sm:inline" :href="`tel:${garage.phoneTel}`">
             {{ garage.phoneDisplay }}
           </a>
           <RouterLink
-            class="ab-btn ab-btn-ghost !border-white/25 !bg-white/10 !text-white hover:!bg-white/20"
+            class="ab-btn ab-btn-ghost !rounded-full !bg-white/80 !backdrop-blur"
             :to="{ name: 'login', query: { intent: 'portal', redirect: '/portal' } }"
           >
             Customer sign in
@@ -56,25 +95,39 @@ const intents = [
       </div>
     </header>
 
-    <!-- Hero: brand + one headline + one line + CTAs + full-bleed image -->
-    <section class="relative isolate min-h-[100svh] overflow-hidden">
-      <img
-        :src="garage.heroImage"
-        alt="AutoBay workshop bay"
-        class="absolute inset-0 h-full w-full object-cover"
-      />
-      <div class="absolute inset-0 bg-gradient-to-r from-black via-black/78 to-black/35" />
-      <div class="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(212,175,55,0.22),transparent_42%)]" />
+    <!-- Bright hero carousel -->
+    <section
+      class="relative isolate min-h-[100svh] overflow-hidden"
+      @mouseenter="paused = true"
+      @mouseleave="paused = false"
+      @focusin="paused = true"
+      @focusout="paused = false"
+    >
+      <div class="absolute inset-0">
+        <Transition name="slide-fade" mode="out-in">
+          <img
+            :key="current.src"
+            :src="current.src"
+            :alt="current.alt"
+            class="absolute inset-0 h-full w-full object-cover"
+          />
+        </Transition>
+      </div>
 
-      <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 sm:pb-20">
-        <p class="font-display text-5xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl">
+      <!-- Light wash — keep the bay visible, text readable -->
+      <div class="absolute inset-0 bg-gradient-to-r from-[#fcfbf8] via-[#fcfbf8]/88 to-[#fcfbf8]/25" />
+      <div class="absolute inset-0 bg-gradient-to-t from-[#fcfbf8] via-transparent to-[#fcfbf8]/55" />
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_30%,rgba(232,197,71,0.28),transparent_40%)]" />
+
+      <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-24 pt-28 sm:px-6 sm:pb-28">
+        <p class="font-display text-5xl font-semibold tracking-tight text-black sm:text-6xl lg:text-7xl">
           {{ garage.brand }}
         </p>
-        <h1 class="mt-4 max-w-xl font-display text-2xl font-semibold leading-tight text-white sm:text-3xl">
+        <h1 class="mt-4 max-w-xl font-display text-2xl font-semibold leading-tight text-black sm:text-3xl">
           Service your car without chasing the workshop by phone.
         </h1>
-        <p class="mt-3 max-w-lg text-base text-white/70 sm:text-lg">
-          Book, track, approve quotations and pay from your portal — right here in {{ garage.city }}.
+        <p class="mt-3 max-w-lg text-base text-black/60 sm:text-lg">
+          {{ current.caption }}
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink
@@ -84,11 +137,49 @@ const intents = [
             Book a service
           </RouterLink>
           <RouterLink
-            class="ab-btn !rounded-2xl !border-white/30 !bg-transparent !px-6 !py-3.5 text-base !text-white hover:!bg-white/10"
+            class="ab-btn ab-btn-ghost !rounded-2xl !bg-white/70 !px-6 !py-3.5 text-base !backdrop-blur"
             :to="{ name: 'login', query: { intent: 'track', redirect: '/portal' } }"
           >
             Track my vehicle
           </RouterLink>
+        </div>
+
+        <!-- Carousel controls -->
+        <div class="mt-10 flex flex-wrap items-center gap-4">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfc4] bg-white/85 text-lg font-semibold shadow-sm backdrop-blur hover:border-[#d4af37]"
+              aria-label="Previous slide"
+              @click="prev"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              class="flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfc4] bg-white/85 text-lg font-semibold shadow-sm backdrop-blur hover:border-[#d4af37]"
+              aria-label="Next slide"
+              @click="next"
+            >
+              ›
+            </button>
+          </div>
+          <div class="flex items-center gap-2" role="tablist" aria-label="Hero slides">
+            <button
+              v-for="(slide, idx) in slides"
+              :key="slide.src"
+              type="button"
+              class="h-2.5 rounded-full transition-all"
+              :class="idx === slideIndex ? 'w-8 bg-[#d4af37]' : 'w-2.5 bg-black/20 hover:bg-black/35'"
+              :aria-label="`Show slide ${idx + 1}`"
+              :aria-selected="idx === slideIndex"
+              role="tab"
+              @click="goTo(idx)"
+            />
+          </div>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-black/40">
+            {{ slideIndex + 1 }} / {{ slides.length }}
+          </p>
         </div>
       </div>
     </section>
@@ -215,3 +306,18 @@ const intents = [
     </footer>
   </div>
 </template>
+
+<style scoped>
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: opacity 520ms ease, transform 520ms ease;
+}
+.slide-fade-enter-from {
+  opacity: 0;
+  transform: scale(1.03);
+}
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: scale(0.99);
+}
+</style>

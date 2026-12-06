@@ -39,6 +39,26 @@ export const garage = {
     { label: 'Typical turnaround', value: 'Same day*' },
     { label: 'Warranty', value: '90-day parts' },
   ],
-  heroImage:
-    'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1800&q=80',
+  slides: [
+    {
+      src: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1800&q=80',
+      alt: 'Vehicle ready for service',
+      caption: 'Drop off. Track online. Collect with confidence.',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1800&q=80',
+      alt: 'Technician working in a bright garage bay',
+      caption: 'Eight bright bays — labour and parts quoted before work starts.',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=1800&q=80',
+      alt: 'Service tools and workshop floor',
+      caption: 'Approve quotations and pay M-Pesa from your portal.',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=1800&q=80',
+      alt: 'Car detailing finish',
+      caption: 'From diagnostics to detailing — one AutoBay visit.',
+    },
+  ],
 } as const
