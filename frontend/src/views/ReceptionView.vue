@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
-import PageHero from '@/components/ui/PageHero.vue'
 import type { Customer, CustomerListResponse, Vehicle, WorkOrder } from '@/types/api'
 
 const router = useRouter()
@@ -33,16 +32,15 @@ const form = reactive({
 })
 
 const steps = [
-  { id: 1, label: 'Customer' },
-  { id: 2, label: 'Vehicle' },
-  { id: 3, label: 'Condition' },
-  { id: 4, label: 'Confirm' },
+  { id: 1, label: 'Customer & vehicle' },
+  { id: 2, label: 'Issue description' },
+  { id: 3, label: 'Inspection intake' },
+  { id: 4, label: 'Job card summary' },
 ]
 
 const canNext = computed(() => {
-  if (step.value === 1) return Boolean(selectedCustomer.value)
-  if (step.value === 2) return Boolean(selectedVehicle.value)
-  if (step.value === 3) return form.reported_issue.trim().length >= 3
+  if (step.value === 1) return Boolean(selectedCustomer.value && selectedVehicle.value)
+  if (step.value === 2) return form.reported_issue.trim().length >= 3
   return true
 })
 
@@ -116,91 +114,111 @@ onMounted(() => void searchCustomers())
 </script>
 
 <template>
-  <div class="space-y-6">
-    <PageHero
-      eyebrow="Gate intake"
-      title="Vehicle reception"
-      subtitle="A guided intake that captures the customer, vehicle condition and complaint — then opens a real job card."
-    />
+  <div class="space-y-5">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#1a3a1f]">Vehicle reception</p>
+      <h1 class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">Register incoming vehicle</h1>
+    </div>
 
-    <section v-if="step < 5" class="ab-panel overflow-hidden">
-      <div class="border-b border-white/10 bg-black px-5 py-4 text-white">
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="item in steps"
-            :key="item.id"
-            class="rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] transition"
-            :class="step === item.id ? 'bg-[#c6a338] text-black' : step > item.id ? 'bg-[#1f7a4d]/30 text-[#b7e0c8]' : 'bg-white/5 text-white/45'"
-            type="button"
-            @click="step = item.id <= step ? item.id : step"
-          >
-            {{ item.id }}. {{ item.label }}
-          </button>
+    <section v-if="step < 5" class="ab-panel grid overflow-hidden lg:grid-cols-[280px_1fr]">
+      <aside class="relative overflow-hidden bg-black px-5 py-6 text-white">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(212,175,55,0.35),transparent_45%),linear-gradient(180deg,#1a3a1f_0%,#0a0a0a_70%)]" />
+        <div class="relative">
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Intake steps</p>
+          <ol class="mt-6 space-y-3">
+            <li
+              v-for="item in steps"
+              :key="item.id"
+              class="rounded-2xl border px-3 py-3 transition"
+              :class="
+                step === item.id
+                  ? 'border-[#d4af37] bg-[#d4af37] text-black'
+                  : step > item.id
+                    ? 'border-[#2d5a34] bg-[#1a3a1f] text-[#d4e5d7]'
+                    : 'border-white/10 bg-white/5 text-white/55'
+              "
+            >
+              <p class="text-[0.65rem] font-bold uppercase tracking-[0.14em] opacity-70">Step {{ item.id }}</p>
+              <p class="mt-1 font-semibold">{{ item.label }}</p>
+            </li>
+          </ol>
         </div>
-      </div>
+      </aside>
 
       <div class="p-5 sm:p-6">
-        <p v-if="error" class="mb-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
+        <p v-if="error" class="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
-        <div v-if="step === 1" class="ab-fade-up space-y-4">
+        <div v-if="step === 1" class="space-y-5">
           <div>
             <label class="ab-label">Find customer</label>
-            <input v-model="customerQuery" class="ab-input" placeholder="Name or phone…" type="search" />
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input v-model="customerQuery" class="ab-input" placeholder="Name or phone…" type="search" />
+              <RouterLink class="ab-btn ab-btn-forest whitespace-nowrap" :to="{ name: 'customers' }">Search / New</RouterLink>
+            </div>
           </div>
+
           <div class="grid gap-3 sm:grid-cols-2">
             <button
               v-for="customer in customers"
               :key="customer.id"
               class="rounded-2xl border p-4 text-left transition"
-              :class="selectedCustomer?.id === customer.id ? 'border-[#c6a338] bg-[#fbf8f0] shadow-sm' : 'border-[#e5e1d6] bg-white hover:border-[#c6a338]/50'"
+              :class="selectedCustomer?.id === customer.id ? 'border-[#d4af37] bg-[#fbf8ef]' : 'border-[#e7ebe6] bg-white hover:border-[#d4af37]/60'"
               type="button"
               @click="selectCustomer(customer)"
             >
-              <p class="font-display text-lg font-bold text-ink-950">{{ customer.full_name }}</p>
-              <p class="mt-1 text-sm text-ink-500">{{ customer.phone }} · {{ customer.city || 'No city' }}</p>
-              <p class="mt-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-500">{{ customer.vehicle_count }} vehicles</p>
+              <p class="font-display text-lg font-semibold text-black">{{ customer.full_name }}</p>
+              <p class="mt-1 text-sm text-neutral-500">{{ customer.phone }} · {{ customer.city || 'No city' }}</p>
             </button>
           </div>
-          <p v-if="!customers.length" class="text-sm text-ink-500">No matches. Create the customer first, then return here.</p>
+
+          <div v-if="selectedCustomer">
+            <p class="ab-label">Select vehicle</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <button
+                v-for="vehicle in vehicles"
+                :key="vehicle.id"
+                class="rounded-2xl border p-4 text-left transition"
+                :class="selectedVehicle?.id === vehicle.id ? 'border-[#d4af37] bg-[#fbf8ef]' : 'border-[#e7ebe6] bg-white hover:border-[#d4af37]/60'"
+                type="button"
+                @click="selectedVehicle = vehicle"
+              >
+                <p class="font-display text-xl font-semibold tracking-wide text-black">{{ vehicle.registration_number }}</p>
+                <p class="mt-1 text-sm text-neutral-500">{{ vehicle.make }} {{ vehicle.model }}</p>
+              </button>
+            </div>
+            <p v-if="!vehicles.length" class="mt-2 text-sm text-neutral-500">No vehicles on this customer yet.</p>
+          </div>
         </div>
 
-        <div v-else-if="step === 2" class="ab-fade-up space-y-4">
-          <div class="rounded-2xl bg-ink-950 px-4 py-3 text-white">
-            <p class="text-xs uppercase tracking-[0.16em] text-white/40">Customer</p>
-            <p class="font-display text-xl font-bold">{{ selectedCustomer?.full_name }}</p>
+        <div v-else-if="step === 2" class="space-y-4">
+          <div class="rounded-2xl border border-[#d4af37]/40 bg-[#fbf8ef] px-4 py-3">
+            <p class="text-sm text-neutral-500">Vehicle</p>
+            <p class="font-display text-xl font-semibold text-black">
+              {{ selectedVehicle?.registration_number }} · {{ selectedVehicle?.make }} {{ selectedVehicle?.model }}
+            </p>
           </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <button
-              v-for="vehicle in vehicles"
-              :key="vehicle.id"
-              class="rounded-2xl border p-4 text-left transition"
-              :class="selectedVehicle?.id === vehicle.id ? 'border-[#c6a338] bg-[#fbf8f0]' : 'border-[#e5e1d6] bg-white hover:border-[#c6a338]/50'"
-              type="button"
-              @click="selectedVehicle = vehicle"
-            >
-              <p class="font-display text-xl font-bold tracking-wide text-ink-950">{{ vehicle.registration_number }}</p>
-              <p class="mt-1 text-sm text-ink-500">{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.year || 'Year n/a' }}</p>
-              <p class="mt-2 text-xs text-ink-500">Mileage {{ vehicle.current_mileage?.toLocaleString() || '—' }}</p>
-            </button>
+          <div>
+            <label class="ab-label">Reported issue</label>
+            <textarea v-model="form.reported_issue" class="ab-input min-h-28" placeholder="What brought them in?" />
           </div>
-          <p v-if="!vehicles.length" class="text-sm text-ink-500">This customer has no vehicles yet. Register one from their profile.</p>
+          <div>
+            <label class="ab-label">Service category</label>
+            <select v-model="form.service_category" class="ab-input">
+              <option>General service</option>
+              <option>Brakes</option>
+              <option>Engine</option>
+              <option>Electrical</option>
+              <option>Body / paint</option>
+              <option>Diagnostics</option>
+            </select>
+          </div>
+          <div>
+            <label class="ab-label">Additional notes</label>
+            <textarea v-model="form.customer_description" class="ab-input min-h-24" placeholder="Customer description / extra context" />
+          </div>
         </div>
 
-        <div v-else-if="step === 3" class="ab-fade-up grid gap-4 lg:grid-cols-2">
-          <div class="space-y-3">
-            <div>
-              <label class="ab-label">Reported issue</label>
-              <textarea v-model="form.reported_issue" class="ab-input min-h-24" required placeholder="What brought them in?" />
-            </div>
-            <div>
-              <label class="ab-label">Customer description</label>
-              <textarea v-model="form.customer_description" class="ab-input min-h-24" placeholder="Their words…" />
-            </div>
-            <div>
-              <label class="ab-label">Instructions</label>
-              <input v-model="form.customer_instructions" class="ab-input" placeholder="Call before any extra work" />
-            </div>
-          </div>
+        <div v-else-if="step === 3" class="grid gap-4 lg:grid-cols-2">
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
               <div>
@@ -224,7 +242,7 @@ onMounted(() => void searchCustomers())
                   v-for="(mark, idx) in fuelMarks"
                   :key="mark"
                   class="rounded-xl border px-2 py-3 text-center text-sm font-bold transition"
-                  :class="form.fuel_level === fuelValues[idx] ? 'border-[#c6a338] bg-[#fbf8f0] text-[#a88620]' : 'border-[#e5e1d6] bg-white text-neutral-500'"
+                  :class="form.fuel_level === fuelValues[idx] ? 'border-[#d4af37] bg-[#fbf8ef] text-[#b8942b]' : 'border-[#e7ebe6] bg-white text-neutral-500'"
                   type="button"
                   @click="form.fuel_level = fuelValues[idx]"
                 >
@@ -233,104 +251,83 @@ onMounted(() => void searchCustomers())
               </div>
             </div>
             <div>
-              <label class="ab-label">Service category</label>
-              <select v-model="form.service_category" class="ab-input">
-                <option>General service</option>
-                <option>Brakes</option>
-                <option>Engine</option>
-                <option>Electrical</option>
-                <option>Body / paint</option>
-                <option>Diagnostics</option>
-              </select>
+              <label class="ab-label">Customer instructions</label>
+              <input v-model="form.customer_instructions" class="ab-input" placeholder="Call before extra work" />
             </div>
+          </div>
+          <div class="space-y-3">
             <div>
-              <label class="ab-label">Visible condition / damage</label>
-              <textarea v-model="form.damage_notes" class="ab-input min-h-20" placeholder="Scratches, dents, missing trim…" />
+              <label class="ab-label">Damage / exterior notes</label>
+              <textarea v-model="form.damage_notes" class="ab-input min-h-24" placeholder="Scratches, dents…" />
             </div>
             <div>
               <label class="ab-label">Belongings handed over</label>
-              <input v-model="form.belongings" class="ab-input" placeholder="Spare key, mats, documents…" />
+              <input v-model="form.belongings" class="ab-input" placeholder="Spare key, mats…" />
+            </div>
+            <div class="rounded-2xl border border-dashed border-[#d4af37]/50 bg-[#fbf8ef] px-4 py-6 text-center">
+              <p class="font-semibold text-black">Inspection photos</p>
+              <p class="mt-1 text-sm text-neutral-500">Upload support lands with attachments module next.</p>
             </div>
           </div>
         </div>
 
-        <div v-else-if="step === 4" class="ab-fade-up space-y-4">
+        <div v-else-if="step === 4" class="space-y-4">
           <div class="grid gap-4 lg:grid-cols-3">
-            <div class="rounded-2xl bg-ink-950 p-4 text-white lg:col-span-1">
-              <p class="text-xs uppercase tracking-[0.16em] text-white/40">Ready to open</p>
-              <p class="font-display mt-2 text-2xl font-bold">{{ selectedVehicle?.registration_number }}</p>
-              <p class="mt-1 text-white/65">{{ selectedCustomer?.full_name }}</p>
-              <p class="mt-4 text-sm text-white/55">{{ selectedVehicle?.make }} {{ selectedVehicle?.model }}</p>
+            <div class="rounded-2xl bg-[#1a3a1f] p-4 text-white">
+              <p class="text-xs uppercase tracking-[0.14em] text-[#d4af37]">Ready to open</p>
+              <p class="font-display mt-2 text-2xl font-semibold">{{ selectedVehicle?.registration_number }}</p>
+              <p class="mt-1 text-white/70">{{ selectedCustomer?.full_name }}</p>
             </div>
-            <div class="rounded-2xl border border-ink-900/8 bg-white p-4 lg:col-span-2">
-              <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-ink-500">Complaint</p>
-              <p class="mt-2 text-lg font-semibold text-ink-950">{{ form.reported_issue }}</p>
-              <div class="mt-4 grid gap-3 sm:grid-cols-3 text-sm">
+            <div class="rounded-2xl border border-[#e7ebe6] bg-white p-4 lg:col-span-2">
+              <p class="text-xs font-bold uppercase tracking-[0.12em] text-neutral-500">Complaint</p>
+              <p class="mt-2 text-lg font-semibold text-black">{{ form.reported_issue }}</p>
+              <div class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                 <div>
-                  <p class="text-ink-500">Priority</p>
+                  <p class="text-neutral-500">Priority</p>
                   <p class="font-bold">{{ form.priority }}</p>
                 </div>
                 <div>
-                  <p class="text-ink-500">Fuel</p>
+                  <p class="text-neutral-500">Fuel</p>
                   <p class="font-bold">{{ form.fuel_level.replaceAll('_', ' ') }}</p>
                 </div>
                 <div>
-                  <p class="text-ink-500">Odometer</p>
-                  <p class="font-bold">{{ form.odometer_in || '—' }}</p>
+                  <p class="text-neutral-500">Category</p>
+                  <p class="font-bold">{{ form.service_category }}</p>
                 </div>
               </div>
             </div>
           </div>
           <div>
             <label class="ab-label">Internal notes</label>
-            <textarea v-model="form.internal_notes" class="ab-input min-h-20" placeholder="Advisor-only notes" />
+            <textarea v-model="form.internal_notes" class="ab-input min-h-20" />
           </div>
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-900/6 pt-4">
-          <button class="ab-btn ab-btn-ghost" type="button" :disabled="step === 1" @click="back">Back</button>
-          <button
-            v-if="step < 4"
-            class="ab-btn ab-btn-primary"
-            type="button"
-            :disabled="!canNext"
-            @click="next"
-          >
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7ebe6] pt-4">
+          <button class="ab-btn ab-btn-ghost" type="button" :disabled="step === 1" @click="back">Cancel / Back</button>
+          <button v-if="step < 4" class="ab-btn ab-btn-primary" type="button" :disabled="!canNext" @click="next">
             Continue
           </button>
-          <button
-            v-else
-            class="ab-btn ab-btn-primary"
-            type="button"
-            :disabled="submitting"
-            @click="submitReception"
-          >
-            {{ submitting ? 'Opening job card…' : 'Create job card' }}
+          <button v-else class="ab-btn ab-btn-forest" type="button" :disabled="submitting" @click="submitReception">
+            {{ submitting ? 'Creating…' : 'Create job card' }}
           </button>
         </div>
       </div>
     </section>
 
-    <section v-else class="ab-panel ab-fade-up overflow-hidden">
-      <div class="bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 px-6 py-10 text-white">
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#c6a338]">Reception complete</p>
-        <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">{{ created?.job_card_number }}</h2>
-        <p class="mt-3 max-w-xl text-white/65">
+    <section v-else class="ab-panel overflow-hidden">
+      <div class="bg-[linear-gradient(135deg,#1a3a1f_0%,#0a0a0a_60%)] px-6 py-10 text-white">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#d4af37]">Reception complete</p>
+        <h2 class="font-display mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{{ created?.job_card_number }}</h2>
+        <p class="mt-3 max-w-xl text-white/70">
           {{ created?.vehicle_registration }} is now on the floor as {{ created?.status.replaceAll('_', ' ').toLowerCase() }}.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <button class="ab-btn ab-btn-primary" type="button" @click="router.push({ name: 'job-detail', params: { id: created?.id } })">
             Open job card
           </button>
-          <button class="ab-btn ab-btn-ghost !border-white/15 !bg-white/10 !text-white" type="button" @click="router.push({ name: 'workshop' })">
+          <button class="ab-btn ab-btn-ghost !border-white/20 !bg-white/5 !text-white" type="button" @click="router.push({ name: 'workshop' })">
             Workshop board
-          </button>
-          <button
-            class="ab-btn ab-btn-ghost !border-white/15 !bg-transparent !text-white"
-            type="button"
-            @click="created = null; step = 1; form.reported_issue = ''; selectedCustomer = null; selectedVehicle = null"
-          >
-            New reception
           </button>
         </div>
       </div>

@@ -26,30 +26,29 @@ async function onSubmit() {
 
 <template>
   <div class="relative flex min-h-screen items-center justify-center bg-black px-4 py-10">
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(198,163,56,0.18),transparent_40%),radial-gradient(circle_at_bottom_right,rgba(31,122,77,0.14),transparent_35%)]" />
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(212,175,55,0.2),transparent_36%),radial-gradient(circle_at_80%_80%,rgba(26,58,31,0.45),transparent_40%)]" />
 
-    <div class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
-      <section class="hidden bg-black px-8 py-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <div class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[1.5rem] border border-[#d4af37]/25 bg-white shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
+      <section class="hidden bg-[#1a3a1f] px-8 py-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#c6a338]">AutoBay</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#d4af37]">AutoBay</p>
           <h1 class="font-display mt-4 max-w-md text-4xl font-semibold leading-tight tracking-tight">
-            Garage operations, clearly organised.
+            Drive operations with confidence.
           </h1>
-          <p class="mt-4 max-w-sm text-sm leading-relaxed text-neutral-400">
-            Reception, job cards and workshop flow in one place — built for day-to-day workshop work.
+          <p class="mt-4 max-w-sm text-sm leading-relaxed text-white/70">
+            Reception, workshop boards and customer clarity in one premium garage console.
           </p>
         </div>
-        <div class="flex gap-2 text-xs text-neutral-400">
-          <span class="rounded-full border border-white/10 px-3 py-1">Job cards</span>
-          <span class="rounded-full border border-[#1f7a4d]/40 px-3 py-1 text-[#8fd0ad]">Workshop</span>
-          <span class="rounded-full border border-[#c6a338]/30 px-3 py-1 text-[#e2cc7a]">CRM</span>
+        <div class="rounded-2xl border border-[#d4af37]/30 bg-black/20 p-4">
+          <p class="text-sm text-[#d4af37]">Gold · Forest green · Black</p>
+          <p class="mt-1 text-xs text-white/60">Brand system matched to your design direction.</p>
         </div>
       </section>
 
-      <section class="bg-[#fbf8f0] px-6 py-8 sm:px-8">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#a88620]">Staff sign in</p>
+      <section class="bg-[#f7f8f6] px-6 py-8 sm:px-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#1a3a1f]">Staff sign in</p>
         <h2 class="font-display mt-2 text-3xl font-semibold text-black">Welcome back</h2>
-        <p class="mt-2 text-sm text-neutral-500">Sign in to continue to the operations console.</p>
+        <p class="mt-2 text-sm text-neutral-500">Sign in to open the AutoBay command floor.</p>
 
         <form class="mt-8 space-y-4" @submit.prevent="onSubmit">
           <div>
@@ -61,17 +60,13 @@ async function onSubmit() {
             <input id="password" v-model="password" class="ab-input" type="password" required autocomplete="current-password" />
           </div>
 
-          <p v-if="localError" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p v-if="localError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
             {{ localError }}
           </p>
 
           <button class="ab-btn ab-btn-primary w-full" type="submit" :disabled="auth.loading">
             {{ auth.loading ? 'Signing in…' : 'Sign in' }}
           </button>
-
-          <p class="text-xs leading-5 text-neutral-500">
-            Local seed: <span class="font-medium text-neutral-700">owner@autobay.co.ke</span> / ChangeMe123!
-          </p>
         </form>
       </section>
     </div>
