@@ -25,31 +25,31 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen items-center justify-center bg-[#0f172a] px-4 py-10">
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(47,111,237,0.18),transparent_42%)]" />
+  <div class="relative flex min-h-screen items-center justify-center bg-black px-4 py-10">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(198,163,56,0.18),transparent_40%),radial-gradient(circle_at_bottom_right,rgba(31,122,77,0.14),transparent_35%)]" />
 
     <div class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
-      <section class="hidden bg-[#0f172a] px-8 py-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <section class="hidden bg-black px-8 py-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">AutoBay</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#c6a338]">AutoBay</p>
           <h1 class="font-display mt-4 max-w-md text-4xl font-semibold leading-tight tracking-tight">
             Garage operations, clearly organised.
           </h1>
-          <p class="mt-4 max-w-sm text-sm leading-relaxed text-slate-300">
+          <p class="mt-4 max-w-sm text-sm leading-relaxed text-neutral-400">
             Reception, job cards and workshop flow in one place — built for day-to-day workshop work.
           </p>
         </div>
-        <div class="flex gap-2 text-xs text-slate-400">
+        <div class="flex gap-2 text-xs text-neutral-400">
           <span class="rounded-full border border-white/10 px-3 py-1">Job cards</span>
-          <span class="rounded-full border border-white/10 px-3 py-1">Workshop board</span>
-          <span class="rounded-full border border-white/10 px-3 py-1">CRM</span>
+          <span class="rounded-full border border-[#1f7a4d]/40 px-3 py-1 text-[#8fd0ad]">Workshop</span>
+          <span class="rounded-full border border-[#c6a338]/30 px-3 py-1 text-[#e2cc7a]">CRM</span>
         </div>
       </section>
 
-      <section class="px-6 py-8 sm:px-8">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Staff sign in</p>
-        <h2 class="font-display mt-2 text-3xl font-semibold text-slate-900">Welcome back</h2>
-        <p class="mt-2 text-sm text-slate-500">Sign in to continue to the operations console.</p>
+      <section class="bg-[#fbf8f0] px-6 py-8 sm:px-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#a88620]">Staff sign in</p>
+        <h2 class="font-display mt-2 text-3xl font-semibold text-black">Welcome back</h2>
+        <p class="mt-2 text-sm text-neutral-500">Sign in to continue to the operations console.</p>
 
         <form class="mt-8 space-y-4" @submit.prevent="onSubmit">
           <div>
@@ -69,8 +69,8 @@ async function onSubmit() {
             {{ auth.loading ? 'Signing in…' : 'Sign in' }}
           </button>
 
-          <p class="text-xs leading-5 text-slate-400">
-            Local seed: <span class="font-medium text-slate-600">owner@autobay.co.ke</span> / ChangeMe123!
+          <p class="text-xs leading-5 text-neutral-500">
+            Local seed: <span class="font-medium text-neutral-700">owner@autobay.co.ke</span> / ChangeMe123!
           </p>
         </form>
       </section>

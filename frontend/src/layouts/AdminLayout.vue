@@ -35,15 +35,15 @@ async function onLogout() {
 
 <template>
   <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
-    <aside class="border-r border-slate-800 bg-[#0f172a] text-slate-200 lg:min-h-screen">
+    <aside class="border-r border-white/10 bg-black text-neutral-300 lg:min-h-screen">
       <div class="px-5 py-5">
         <div class="flex items-center gap-3">
-          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2f6fed] font-display text-sm font-bold text-white">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#c6a338] font-display text-sm font-bold text-black">
             AB
           </div>
           <div>
             <p class="font-display text-lg font-semibold tracking-tight text-white">AutoBay</p>
-            <p class="text-xs text-slate-400">Garage operations</p>
+            <p class="text-xs text-neutral-500">Garage operations</p>
           </div>
         </div>
       </div>
@@ -56,8 +56,8 @@ async function onLogout() {
           class="block rounded-xl px-3 py-2.5 text-sm font-medium transition"
           :class="
             isActive(item.match)
-              ? 'bg-[#2f6fed] text-white'
-              : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              ? 'bg-[#c6a338] text-black'
+              : 'text-neutral-300 hover:bg-white/5 hover:text-white'
           "
         >
           {{ item.name }}
@@ -68,12 +68,12 @@ async function onLogout() {
         <div class="rounded-xl border border-white/10 bg-white/5 p-3">
           <div class="flex items-center gap-2">
             <span class="ab-live-dot" />
-            <p class="text-xs text-slate-400">Online</p>
+            <p class="text-xs text-neutral-400">Online</p>
           </div>
           <p class="mt-2 text-sm font-medium text-white">{{ auth.user?.full_name }}</p>
-          <p class="text-xs capitalize text-slate-400">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
+          <p class="text-xs capitalize text-neutral-500">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
           <button
-            class="mt-3 w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/5"
+            class="mt-3 w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-neutral-200 transition hover:bg-white/5"
             type="button"
             @click="onLogout"
           >
@@ -83,11 +83,11 @@ async function onLogout() {
       </div>
     </aside>
 
-    <div class="min-w-0 bg-[#f3f5f8]">
-      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-5 py-3.5 backdrop-blur">
+    <div class="min-w-0 bg-[#f6f4ef]">
+      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#e5e1d6] bg-[#fbf8f0]/90 px-5 py-3.5 backdrop-blur">
         <div>
-          <p class="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">AutoBay</p>
-          <p class="font-display text-base font-semibold text-slate-900">{{ pageTitle }}</p>
+          <p class="text-xs font-medium uppercase tracking-[0.14em] text-neutral-500">AutoBay</p>
+          <p class="font-display text-base font-semibold text-black">{{ pageTitle }}</p>
         </div>
         <div class="flex items-center gap-2">
           <RouterLink class="ab-btn ab-btn-primary hidden sm:inline-flex" :to="{ name: 'reception' }">

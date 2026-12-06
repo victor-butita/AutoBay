@@ -124,13 +124,13 @@ onMounted(() => void searchCustomers())
     />
 
     <section v-if="step < 5" class="ab-panel overflow-hidden">
-      <div class="border-b border-ink-900/6 bg-gradient-to-r from-ink-950 to-ink-800 px-5 py-4 text-white">
+      <div class="border-b border-white/10 bg-black px-5 py-4 text-white">
         <div class="flex flex-wrap gap-2">
           <button
             v-for="item in steps"
             :key="item.id"
             class="rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] transition"
-            :class="step === item.id ? 'bg-signal text-white' : step > item.id ? 'bg-white/15 text-white' : 'bg-white/5 text-white/45'"
+            :class="step === item.id ? 'bg-[#c6a338] text-black' : step > item.id ? 'bg-[#1f7a4d]/30 text-[#b7e0c8]' : 'bg-white/5 text-white/45'"
             type="button"
             @click="step = item.id <= step ? item.id : step"
           >
@@ -152,7 +152,7 @@ onMounted(() => void searchCustomers())
               v-for="customer in customers"
               :key="customer.id"
               class="rounded-2xl border p-4 text-left transition"
-              :class="selectedCustomer?.id === customer.id ? 'border-signal bg-blue-50 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'"
+              :class="selectedCustomer?.id === customer.id ? 'border-[#c6a338] bg-[#fbf8f0] shadow-sm' : 'border-[#e5e1d6] bg-white hover:border-[#c6a338]/50'"
               type="button"
               @click="selectCustomer(customer)"
             >
@@ -174,7 +174,7 @@ onMounted(() => void searchCustomers())
               v-for="vehicle in vehicles"
               :key="vehicle.id"
               class="rounded-2xl border p-4 text-left transition"
-              :class="selectedVehicle?.id === vehicle.id ? 'border-signal bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'"
+              :class="selectedVehicle?.id === vehicle.id ? 'border-[#c6a338] bg-[#fbf8f0]' : 'border-[#e5e1d6] bg-white hover:border-[#c6a338]/50'"
               type="button"
               @click="selectedVehicle = vehicle"
             >
@@ -224,7 +224,7 @@ onMounted(() => void searchCustomers())
                   v-for="(mark, idx) in fuelMarks"
                   :key="mark"
                   class="rounded-xl border px-2 py-3 text-center text-sm font-bold transition"
-                  :class="form.fuel_level === fuelValues[idx] ? 'border-signal bg-blue-50 text-signal-dark' : 'border-slate-200 bg-white text-slate-500'"
+                  :class="form.fuel_level === fuelValues[idx] ? 'border-[#c6a338] bg-[#fbf8f0] text-[#a88620]' : 'border-[#e5e1d6] bg-white text-neutral-500'"
                   type="button"
                   @click="form.fuel_level = fuelValues[idx]"
                 >
@@ -313,7 +313,7 @@ onMounted(() => void searchCustomers())
 
     <section v-else class="ab-panel ab-fade-up overflow-hidden">
       <div class="bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 px-6 py-10 text-white">
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">Reception complete</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#c6a338]">Reception complete</p>
         <h2 class="font-display mt-3 text-4xl font-extrabold tracking-tight sm:text-5xl">{{ created?.job_card_number }}</h2>
         <p class="mt-3 max-w-xl text-white/65">
           {{ created?.vehicle_registration }} is now on the floor as {{ created?.status.replaceAll('_', ' ').toLowerCase() }}.
