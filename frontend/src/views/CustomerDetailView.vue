@@ -116,7 +116,7 @@ onMounted(() => void load())
         <article class="ab-panel p-5 lg:col-span-2">
           <div class="flex items-center justify-between gap-3">
             <h2 class="font-display text-2xl font-bold">Vehicles</h2>
-            <button class="ab-btn ab-btn-dark" type="button" @click="showVehicleForm = !showVehicleForm">
+            <button class="ab-btn ab-btn-primary" type="button" @click="showVehicleForm = !showVehicleForm">
               {{ showVehicleForm ? 'Close' : 'Add vehicle' }}
             </button>
           </div>

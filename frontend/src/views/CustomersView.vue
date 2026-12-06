@@ -108,7 +108,7 @@ onMounted(() => void loadCustomers())
           <label class="ab-label">Notes</label>
           <input v-model="form.notes" class="ab-input" />
         </div>
-        <button class="ab-btn ab-btn-dark md:col-span-2" type="submit">Save customer</button>
+        <button class="ab-btn ab-btn-primary md:col-span-2" type="submit">Save customer</button>
       </form>
     </section>
 

@@ -9,12 +9,12 @@ const route = useRoute()
 const router = useRouter()
 
 const nav = [
-  { name: 'Dashboard', to: '/', match: ['dashboard'], icon: '◆' },
-  { name: 'Reception', to: '/reception', match: ['reception'], icon: '▣' },
-  { name: 'Workshop', to: '/workshop', match: ['workshop'], icon: '▥' },
-  { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'], icon: '☰' },
-  { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'], icon: '☺' },
-  { name: 'Vehicles', to: '/vehicles', match: ['vehicles'], icon: '▣' },
+  { name: 'Dashboard', to: '/', match: ['dashboard'] },
+  { name: 'Reception', to: '/reception', match: ['reception'] },
+  { name: 'Workshop', to: '/workshop', match: ['workshop'] },
+  { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'] },
+  { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'] },
+  { name: 'Vehicles', to: '/vehicles', match: ['vehicles'] },
 ]
 
 const activeName = computed(() => String(route.name ?? ''))
@@ -34,16 +34,16 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
-    <aside class="border-r border-white/10 bg-black text-neutral-300 lg:min-h-screen">
+  <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
+    <aside class="border-r border-[#e8dfc4] bg-white lg:min-h-screen">
       <div class="px-5 py-5">
         <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#d4af37]/40 bg-[#1a3a1f] font-display text-sm font-bold text-[#d4af37]">
+          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black">
             AB
           </div>
           <div>
-            <p class="font-display text-lg font-semibold tracking-tight text-white">AutoBay</p>
-            <p class="text-xs text-[#d4af37]/80">Smart garage platform</p>
+            <p class="font-display text-lg font-semibold tracking-tight text-black">AutoBay</p>
+            <p class="text-xs font-medium text-[#b8962d]">Premium garage OS</p>
           </div>
         </div>
       </div>
@@ -53,28 +53,27 @@ async function onLogout() {
           v-for="item in nav"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition"
+          class="block rounded-2xl px-3 py-2.5 text-sm font-semibold transition"
           :class="
             isActive(item.match)
-              ? 'bg-[#d4af37] text-black shadow-[0_10px_24px_-16px_rgba(212,175,55,0.95)]'
-              : 'text-neutral-300 hover:bg-white/5 hover:text-[#d4af37]'
+              ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/45'
+              : 'text-black/65 hover:bg-[#faf7f0] hover:text-black'
           "
         >
-          <span class="w-4 text-center text-xs opacity-80">{{ item.icon }}</span>
-          <span>{{ item.name }}</span>
+          {{ item.name }}
         </RouterLink>
       </nav>
 
       <div class="mt-auto hidden px-4 pb-5 lg:block">
-        <div class="rounded-2xl border border-[#d4af37]/20 bg-[#1a3a1f]/40 p-3">
+        <div class="rounded-2xl border border-[#e8dfc4] bg-[#faf7f0] p-3">
           <div class="flex items-center gap-2">
             <span class="ab-live-dot" />
-            <p class="text-xs text-neutral-400">Online</p>
+            <p class="text-xs font-semibold text-[#1a3a1f]">Online</p>
           </div>
-          <p class="mt-2 text-sm font-semibold text-white">{{ auth.user?.full_name }}</p>
-          <p class="text-xs capitalize text-[#d4af37]/80">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
+          <p class="mt-2 text-sm font-semibold text-black">{{ auth.user?.full_name }}</p>
+          <p class="text-xs capitalize text-black/55">{{ auth.user?.roles?.[0]?.replaceAll('_', ' ') }}</p>
           <button
-            class="mt-3 w-full rounded-xl border border-white/10 px-3 py-2 text-sm text-neutral-200 transition hover:border-[#d4af37]/40 hover:text-[#d4af37]"
+            class="ab-btn ab-btn-ghost mt-3 w-full !rounded-xl"
             type="button"
             @click="onLogout"
           >
@@ -84,16 +83,15 @@ async function onLogout() {
       </div>
     </aside>
 
-    <div class="min-w-0 bg-[#f7f8f6]">
-      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#e7ebe6] bg-white/90 px-5 py-3.5 backdrop-blur">
+    <div class="min-w-0">
+      <header class="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#e8dfc4] bg-white/90 px-5 py-3.5 backdrop-blur">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#1a3a1f]/70">AutoBay</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#b8962d]">AutoBay</p>
           <p class="font-display text-base font-semibold text-black">{{ pageTitle }}</p>
         </div>
         <div class="flex items-center gap-3">
-          <div class="hidden items-center gap-2 rounded-full border border-[#e7ebe6] bg-white px-3 py-1.5 md:flex">
-            <span class="ab-live-dot" />
-            <span class="text-sm text-neutral-600">{{ auth.user?.full_name }}</span>
+          <div class="hidden rounded-full border border-[#e8dfc4] bg-[#faf7f0] px-3 py-1.5 text-sm font-medium text-black md:block">
+            {{ auth.user?.full_name }}
           </div>
           <RouterLink class="ab-btn ab-btn-primary hidden sm:inline-flex" :to="{ name: 'reception' }">
             New job card

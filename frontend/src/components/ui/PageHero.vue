@@ -9,13 +9,13 @@ defineProps<{
 <template>
   <section class="ab-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div class="max-w-2xl">
-      <p v-if="eyebrow" class="text-xs font-semibold uppercase tracking-[0.14em] text-[#1a3a1f]">
+      <p v-if="eyebrow" class="text-xs font-semibold uppercase tracking-[0.14em] text-[#b8962d]">
         {{ eyebrow }}
       </p>
       <h1 class="font-display mt-1.5 text-3xl font-semibold tracking-tight text-black sm:text-4xl">
         {{ title }}
       </h1>
-      <p v-if="subtitle" class="mt-2 max-w-xl text-sm leading-relaxed text-neutral-500 sm:text-base">
+      <p v-if="subtitle" class="mt-2 max-w-xl text-sm leading-relaxed text-black/55 sm:text-base">
         {{ subtitle }}
       </p>
     </div>

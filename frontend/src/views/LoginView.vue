@@ -16,8 +16,12 @@ async function onSubmit() {
   localError.value = null
   try {
     await auth.login(email.value.trim(), password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    await router.push(redirect)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
+    if (redirect) {
+      await router.push(redirect)
+      return
+    }
+    await router.push(auth.isStaff ? { name: 'dashboard' } : { name: 'portal-home' })
   } catch {
     localError.value = auth.error || 'Unable to sign in'
   }
@@ -25,50 +29,37 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen items-center justify-center bg-black px-4 py-10">
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(212,175,55,0.2),transparent_36%),radial-gradient(circle_at_80%_80%,rgba(26,58,31,0.45),transparent_40%)]" />
+  <div class="relative flex min-h-screen items-center justify-center px-4 py-10">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(212,175,55,0.1),transparent_42%),#fcfbf8]" />
 
-    <div class="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[1.5rem] border border-[#d4af37]/25 bg-white shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
-      <section class="hidden bg-[#1a3a1f] px-8 py-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <div class="relative z-10 w-full max-w-md overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-white shadow-[0_30px_60px_-36px_rgba(26,26,26,0.2)]">
+      <div class="border-b border-[#e8dfc4] bg-[#faf7f0] px-6 py-7">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#d4af37] font-display font-bold text-black">
+          AB
+        </div>
+        <p class="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-[#b8962d]">AutoBay</p>
+        <h1 class="font-display mt-2 text-3xl font-semibold text-black">Welcome back</h1>
+        <p class="mt-2 text-sm text-black/55">Sign in to your bright garage operations workspace.</p>
+      </div>
+
+      <form class="space-y-4 px-6 py-6" @submit.prevent="onSubmit">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#d4af37]">AutoBay</p>
-          <h1 class="font-display mt-4 max-w-md text-4xl font-semibold leading-tight tracking-tight">
-            Drive operations with confidence.
-          </h1>
-          <p class="mt-4 max-w-sm text-sm leading-relaxed text-white/70">
-            Reception, workshop boards and customer clarity in one premium garage console.
-          </p>
+          <label class="ab-label" for="email">Email</label>
+          <input id="email" v-model="email" class="ab-input" type="email" required autocomplete="username" />
         </div>
-        <div class="rounded-2xl border border-[#d4af37]/30 bg-black/20 p-4">
-          <p class="text-sm text-[#d4af37]">Gold · Forest green · Black</p>
-          <p class="mt-1 text-xs text-white/60">Brand system matched to your design direction.</p>
+        <div>
+          <label class="ab-label" for="password">Password</label>
+          <input id="password" v-model="password" class="ab-input" type="password" required autocomplete="current-password" />
         </div>
-      </section>
 
-      <section class="bg-[#f7f8f6] px-6 py-8 sm:px-8">
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#1a3a1f]">Staff sign in</p>
-        <h2 class="font-display mt-2 text-3xl font-semibold text-black">Welcome back</h2>
-        <p class="mt-2 text-sm text-neutral-500">Sign in to open the AutoBay command floor.</p>
+        <p v-if="localError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+          {{ localError }}
+        </p>
 
-        <form class="mt-8 space-y-4" @submit.prevent="onSubmit">
-          <div>
-            <label class="ab-label" for="email">Email</label>
-            <input id="email" v-model="email" class="ab-input" type="email" required autocomplete="username" />
-          </div>
-          <div>
-            <label class="ab-label" for="password">Password</label>
-            <input id="password" v-model="password" class="ab-input" type="password" required autocomplete="current-password" />
-          </div>
-
-          <p v-if="localError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-            {{ localError }}
-          </p>
-
-          <button class="ab-btn ab-btn-primary w-full" type="submit" :disabled="auth.loading">
-            {{ auth.loading ? 'Signing in…' : 'Sign in' }}
-          </button>
-        </form>
-      </section>
+        <button class="ab-btn ab-btn-primary w-full" type="submit" :disabled="auth.loading">
+          {{ auth.loading ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
     </div>
   </div>
 </template>
