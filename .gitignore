@@ -16,6 +16,10 @@ __pycache__/
 .venv/
 venv/
 env/
+backend/.venv/
+backend/storage/
+backend/autobay.db
+backend/*.db
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
