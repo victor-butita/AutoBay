@@ -1,10 +1,25 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
+import { garage } from '@/content/garage'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
+
+const nav = [
+  { name: 'portal-home', label: 'My jobs', match: ['portal-home', 'portal-job', 'portal-quotation'] },
+  { name: 'portal-appointments', label: 'Appointments', match: ['portal-appointments'] },
+  { name: 'portal-invoices', label: 'Invoices', match: ['portal-invoices', 'portal-invoice'] },
+] as const
+
+const activeName = computed(() => String(route.name ?? ''))
+
+function isActive(match: readonly string[]) {
+  return match.includes(activeName.value)
+}
 
 async function onLogout() {
   await auth.logout()
@@ -13,49 +28,80 @@ async function onLogout() {
 </script>
 
 <template>
-  <div class="ab-shell min-h-screen">
-    <header class="border-b border-[#e8dfc4] bg-white/90 backdrop-blur">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+  <div class="portal-shell min-h-screen bg-[#fcfbf8]">
+    <div class="pointer-events-none fixed inset-0 bg-[radial-gradient(900px_420px_at_100%_-10%,rgba(212,175,55,0.12),transparent_55%)]" />
+
+    <header class="sticky top-0 z-30 border-b border-[#e8dfc4]/90 bg-white/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <RouterLink class="flex items-center gap-3" :to="{ name: 'portal-home' }">
           <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black">
             AB
           </div>
           <div>
-            <p class="font-display text-lg font-semibold text-black">AutoBay</p>
-            <p class="text-xs text-[#b8962d]">Customer portal</p>
+            <p class="font-display text-lg font-semibold leading-tight text-black">{{ garage.brand }}</p>
+            <p class="text-xs text-[#b8962d]">{{ garage.name }}</p>
           </div>
         </RouterLink>
-        <div class="flex items-center gap-3">
-          <p class="hidden text-sm font-medium text-black sm:block">{{ auth.user?.full_name }}</p>
-          <button class="ab-btn ab-btn-ghost" type="button" @click="onLogout">Sign out</button>
+
+        <nav class="hidden items-center gap-1 md:flex">
+          <RouterLink
+            v-for="item in nav"
+            :key="item.name"
+            :to="{ name: item.name }"
+            class="rounded-full px-4 py-2 text-sm font-semibold transition"
+            :class="
+              isActive(item.match)
+                ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/45'
+                : 'text-black/55 hover:bg-[#faf7f0] hover:text-black'
+            "
+          >
+            {{ item.label }}
+          </RouterLink>
+        </nav>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="hidden text-right sm:block">
+            <p class="text-sm font-semibold text-black">{{ auth.user?.full_name }}</p>
+            <p class="text-xs text-black/45">Customer</p>
+          </div>
+          <button class="ab-btn ab-btn-ghost !py-2" type="button" @click="onLogout">Sign out</button>
         </div>
       </div>
-    </header>
-    <main class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <nav class="mb-6 flex flex-wrap gap-2">
+
+      <!-- Mobile nav -->
+      <nav class="flex gap-1 overflow-x-auto border-t border-[#efe6cf] px-4 py-2 md:hidden">
         <RouterLink
-          class="rounded-full px-4 py-2 text-sm font-semibold"
-          :class="$route.name === 'portal-home' ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/40' : 'text-black/60 hover:bg-[#faf7f0]'"
-          :to="{ name: 'portal-home' }"
+          v-for="item in nav"
+          :key="item.name"
+          :to="{ name: item.name }"
+          class="shrink-0 rounded-full px-4 py-2 text-sm font-semibold"
+          :class="
+            isActive(item.match)
+              ? 'bg-[#d4af37] text-black'
+              : 'bg-[#f7f3e8] text-black/60'
+          "
         >
-          My jobs
-        </RouterLink>
-        <RouterLink
-          class="rounded-full px-4 py-2 text-sm font-semibold"
-          :class="$route.name === 'portal-appointments' ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/40' : 'text-black/60 hover:bg-[#faf7f0]'"
-          :to="{ name: 'portal-appointments' }"
-        >
-          Appointments
-        </RouterLink>
-        <RouterLink
-          class="rounded-full px-4 py-2 text-sm font-semibold"
-          :class="$route.name === 'portal-invoices' || $route.name === 'portal-invoice' ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/40' : 'text-black/60 hover:bg-[#faf7f0]'"
-          :to="{ name: 'portal-invoices' }"
-        >
-          Invoices
+          {{ item.label }}
         </RouterLink>
       </nav>
+    </header>
+
+    <main class="relative mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <RouterView />
     </main>
+
+    <footer class="relative border-t border-[#e8dfc4] bg-white">
+      <div class="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <p class="font-semibold text-black">Need help?</p>
+          <p class="text-black/50">{{ garage.address }}</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a class="font-semibold text-[#b8962d] hover:text-black" :href="`tel:${garage.phoneTel}`">{{ garage.phoneDisplay }}</a>
+          <a class="font-semibold text-black/60 hover:text-black" :href="garage.whatsappLink" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="font-semibold text-black/60 hover:text-black" :href="`mailto:${garage.email}`">Email</a>
+        </div>
+      </div>
+    </footer>
   </div>
 </template>

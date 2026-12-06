@@ -43,38 +43,45 @@ onMounted(async () => {
     <p v-else-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
 
     <template v-else-if="job">
-      <section class="ab-panel p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#b8962d]">Job card</p>
-            <h1 class="font-display mt-1 text-3xl font-semibold text-black">{{ job.job_card_number }}</h1>
-            <p class="mt-2 text-black/55">{{ job.vehicle_registration }} · {{ job.vehicle_label }}</p>
+      <section class="overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-white">
+        <div class="border-b border-[#e8dfc4] bg-[#faf7f0] px-5 py-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#b8962d]">Job card</p>
+              <h1 class="font-display mt-1 text-3xl font-semibold text-black">{{ job.job_card_number }}</h1>
+              <p class="mt-2 text-black/55">{{ job.vehicle_registration }} · {{ job.vehicle_label }}</p>
+            </div>
+            <StatusBadge :status="job.status" />
           </div>
-          <StatusBadge :status="job.status" />
         </div>
-        <p class="mt-4 text-lg font-semibold text-black">{{ job.reported_issue }}</p>
+        <div class="px-5 py-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-black/40">Reported issue</p>
+          <p class="mt-2 text-lg font-semibold text-black">{{ job.reported_issue }}</p>
+          <p v-if="job.service_category" class="mt-3 text-sm text-black/50">Category · {{ job.service_category }}</p>
+        </div>
       </section>
 
       <section class="space-y-3">
         <h2 class="font-display text-xl font-semibold text-black">Quotations</h2>
-        <article
-          v-for="quote in quotations"
-          :key="quote.id"
-          class="ab-panel cursor-pointer p-5 transition hover:border-[#d4af37]/50"
-          @click="router.push({ name: 'portal-quotation', params: { id: quote.id } })"
-        >
-          <div class="flex items-start justify-between gap-3">
+        <div class="divide-y divide-[#efe6cf] overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white">
+          <button
+            v-for="quote in quotations"
+            :key="quote.id"
+            class="flex w-full items-start justify-between gap-3 px-5 py-4 text-left transition hover:bg-[#faf7f0]"
+            type="button"
+            @click="router.push({ name: 'portal-quotation', params: { id: quote.id } })"
+          >
             <div>
               <p class="font-semibold text-black">{{ quote.quotation_number }}</p>
               <p class="mt-1 text-sm text-black/55">{{ quote.currency }} {{ money(quote.total) }}</p>
+              <p v-if="quote.status === 'AWAITING_APPROVAL'" class="mt-2 text-sm font-semibold text-[#b8962d]">
+                Needs your decision →
+              </p>
             </div>
             <StatusBadge :status="quote.status" />
-          </div>
-          <p v-if="quote.status === 'AWAITING_APPROVAL'" class="mt-3 text-sm font-semibold text-[#b8962d]">
-            Tap to review and approve →
-          </p>
-        </article>
-        <p v-if="!quotations.length" class="ab-panel py-8 text-center text-black/45">No quotations sent yet.</p>
+          </button>
+          <p v-if="!quotations.length" class="px-5 py-10 text-center text-black/45">No quotations sent yet.</p>
+        </div>
       </section>
     </template>
   </div>
