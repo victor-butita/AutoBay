@@ -2,11 +2,11 @@
 
 Smart Garage & Automotive Service Management Platform.
 
-AutoBay digitises automotive service operations for garage staff and vehicle owners — from customer/vehicle registry through reception, quotations, repairs, and (upcoming) parts, invoicing and M-Pesa payments.
+AutoBay digitises automotive service operations for garage staff and vehicle owners — from customer/vehicle registry through reception, quotations, repairs, parts, invoicing, M-Pesa payments and collection.
 
 ## Status
 
-**Phase 1–6 runnable locally**
+**Phase 1–7 complete (local + production-ready hardening)**
 
 Completed:
 
@@ -21,11 +21,11 @@ Completed:
 - Reserve and issue parts against job cards
 - Working POS: job/plate lookup, cart, tender/change, verified M-Pesa, receipt print
 - Analytics KPI pack, financial/ops/inventory snapshots, audit log viewer
+- Production hardening: startup guards, security headers, auth rate limits, `/ready`, Nginx/systemd/Docker, Host Africa runbook
 - Bright gold / near-gold Vue admin + portal UI
-- Seeded owner, advisor, customer accounts and sample stock
-- Host Africa deployment notes
+- Seeded owner, advisor, customer accounts and sample stock (dev only)
 
-Still pending: production hardening (Phase 7).
+Next: deploy to Host Africa with real domain, SSL, MariaDB and Daraja live credentials.
 
 ## Stack
 
@@ -73,7 +73,13 @@ Vite proxies `/api` to the backend.
 | `advisor@autobay.co.ke` | `ChangeMe123!` | Service Advisor (admin) |
 | `jane@example.com` | `ChangeMe123!` | Customer portal |
 
-Change these before any production deploy on Host Africa.
+These demo accounts are **not** created when `APP_ENV=production`. Bootstrap prod with:
+
+```bash
+python scripts/create_owner.py --email owner@yourgarage.co.ke --password 'StrongPassword!'
+```
+
+See `infrastructure/host-africa.md` for the full deploy runbook.
 
 ### Quotation → portal approval flow
 

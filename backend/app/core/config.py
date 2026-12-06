@@ -28,10 +28,15 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     algorithm: str = "HS256"
 
-    # SQLite for Phase 1; switch DATABASE_URL to MariaDB/MySQL later without model rewrites.
+    # SQLite for local/dev; MariaDB/MySQL for production via DATABASE_URL.
     database_url: str = "sqlite:///./autobay.db"
+    allow_sqlite_in_prod: bool = False
 
     cors_origins: str = "http://localhost:5173"
+    trusted_hosts: str = "*"
+    enable_api_docs: bool = True
+    seed_demo_data: bool = True
+    seed_on_startup: bool = True
 
     timezone: str = "Africa/Nairobi"
     default_currency: str = "KES"
@@ -48,8 +53,16 @@ class Settings(BaseSettings):
     mpesa_transaction_type: str = "CustomerPayBillOnline"
 
     @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() in {"production", "prod"}
+
+    @property
     def cors_origin_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def trusted_host_list(self) -> List[str]:
+        return [host.strip() for host in self.trusted_hosts.split(",") if host.strip()]
 
     @property
     def is_sqlite(self) -> bool:
@@ -58,6 +71,12 @@ class Settings(BaseSettings):
     @property
     def mpesa_configured(self) -> bool:
         return bool(self.mpesa_consumer_key and self.mpesa_consumer_secret and self.mpesa_passkey)
+
+    @property
+    def docs_enabled(self) -> bool:
+        if self.is_production:
+            return self.enable_api_docs and self.app_debug
+        return self.enable_api_docs
 
 
 @lru_cache

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.core.rate_limit import enforce_login_rate_limit, enforce_register_rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -24,6 +25,7 @@ def register_customer(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    enforce_register_rate_limit(request)
     user = auth_service.register_customer(db, payload)
     access, refresh = auth_service.issue_tokens(
         db, user, user_agent=request.headers.get("user-agent")
@@ -38,6 +40,7 @@ def login(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    enforce_login_rate_limit(request, payload.email)
     user = auth_service.authenticate_user(db, payload.email, payload.password)
     access, refresh = auth_service.issue_tokens(
         db, user, user_agent=request.headers.get("user-agent")

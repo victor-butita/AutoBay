@@ -1,15 +1,19 @@
 """Seed roles, permissions and default accounts."""
 
 from decimal import Decimal
+import logging
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.customer import Customer
 from app.models.inventory import Part, Supplier
 from app.models.role import Permission, Role
 from app.models.user import User
+
+logger = logging.getLogger("autobay.seed")
 
 PERMISSIONS = [
     ("system.admin", "Full system administration"),
@@ -123,6 +127,7 @@ ROLES = [
 
 
 def seed_reference_data() -> None:
+    settings = get_settings()
     db = SessionLocal()
     try:
         permission_map = {}
@@ -144,6 +149,14 @@ def seed_reference_data() -> None:
             desired = [permission_map[p] for p in ROLE_PERMISSIONS[code]]
             role.permissions = desired
             role_map[code] = role
+
+        # Always keep RBAC definitions current. Demo users/parts only in non-prod when enabled.
+        allow_demo = settings.seed_demo_data and not settings.is_production
+        if not allow_demo:
+            db.commit()
+            if settings.is_production:
+                logger.info("Production seed: roles/permissions only (demo accounts skipped)")
+            return
 
         owner_email = "owner@autobay.co.ke"
         owner = db.scalar(select(User).where(User.email == owner_email))
