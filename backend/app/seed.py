@@ -1,5 +1,6 @@
 """Seed roles, permissions and default accounts."""
 
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import logging
 
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
+from app.models.appointment import AvailabilitySlot
 from app.models.customer import Customer
 from app.models.inventory import Part, Supplier
 from app.models.role import Permission, Role
@@ -255,6 +257,31 @@ def seed_reference_data() -> None:
                         min_level=min_level,
                         preferred_supplier_id=supplier.id,
                         unit="pcs",
+                    )
+                )
+
+        existing_slots = db.scalar(select(AvailabilitySlot.id).limit(1))
+        if not existing_slots:
+            owner = db.scalar(select(User).where(User.email == "owner@autobay.co.ke"))
+            day = (datetime.now(timezone.utc) + timedelta(days=1)).replace(
+                hour=8, minute=0, second=0, microsecond=0
+            )
+            for hour, capacity, label in (
+                (8, 2, "Morning bay queue"),
+                (10, 2, "Mid-morning bay"),
+                (13, 3, "Afternoon bay queue"),
+                (15, 2, "Late afternoon bay"),
+            ):
+                starts = day.replace(hour=hour)
+                db.add(
+                    AvailabilitySlot(
+                        starts_at=starts,
+                        ends_at=starts + timedelta(hours=1),
+                        capacity=capacity,
+                        service_category="General service",
+                        status="OPEN",
+                        label=label,
+                        created_by_id=owner.id if owner else None,
                     )
                 )
 

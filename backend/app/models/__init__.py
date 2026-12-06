@@ -1,4 +1,4 @@
-from app.models.appointment import Appointment
+from app.models.appointment import Appointment, AvailabilitySlot
 from app.models.audit import AuditLog
 from app.models.billing import Invoice, InvoiceItem, Payment, PaymentAttempt
 from app.models.customer import Customer
@@ -20,6 +20,7 @@ from app.models.work_order import WorkOrder, WorkOrderStatusHistory
 
 __all__ = [
     "Appointment",
+    "AvailabilitySlot",
     "AuditLog",
     "Customer",
     "GoodsReceipt",

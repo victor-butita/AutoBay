@@ -11,6 +11,7 @@ const router = useRouter()
 const nav = [
   { name: 'Dashboard', to: '/app', match: ['dashboard'] },
   { name: 'Reception', to: '/app/reception', match: ['reception'] },
+  { name: 'Queues', to: '/app/queues', match: ['queues'] },
   { name: 'Workshop', to: '/app/workshop', match: ['workshop'] },
   { name: 'Job cards', to: '/app/jobs', match: ['jobs', 'job-detail'] },
   { name: 'Inventory', to: '/app/inventory', match: ['inventory'] },

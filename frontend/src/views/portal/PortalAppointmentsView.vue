@@ -1,27 +1,49 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import type { Appointment } from '@/types/api'
+import type { Appointment, AvailabilitySlot } from '@/types/api'
 
 const items = ref<Appointment[]>([])
+const slots = ref<AvailabilitySlot[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const error = ref<string | null>(null)
 const showForm = ref(false)
 const form = reactive({
-  scheduled_start: '',
-  service_category: 'General service',
+  availability_slot_id: null as number | null,
+  service_category: '',
   customer_notes: '',
+})
+
+const selectedSlot = computed(() => slots.value.find((s) => s.id === form.availability_slot_id) || null)
+
+const slotsByDay = computed(() => {
+  const groups = new Map<string, AvailabilitySlot[]>()
+  for (const slot of slots.value) {
+    const key = new Date(slot.starts_at).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    })
+    const list = groups.get(key) || []
+    list.push(slot)
+    groups.set(key, list)
+  }
+  return Array.from(groups.entries()).map(([day, daySlots]) => ({ day, slots: daySlots }))
 })
 
 async function load() {
   loading.value = true
   error.value = null
   try {
-    const { data } = await http.get<{ items: Appointment[] }>('/portal/appointments')
-    items.value = data.items
+    const [appointmentsRes, slotsRes] = await Promise.all([
+      http.get<{ items: Appointment[] }>('/portal/appointments'),
+      http.get<{ items: AvailabilitySlot[] }>('/portal/queues/slots'),
+    ])
+    items.value = appointmentsRes.data.items
+    slots.value = slotsRes.data.items
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to load appointments')
   } finally {
@@ -29,17 +51,27 @@ async function load() {
   }
 }
 
+function pickSlot(slot: AvailabilitySlot) {
+  form.availability_slot_id = slot.id
+  form.service_category = slot.service_category || form.service_category || 'General service'
+  showForm.value = true
+}
+
 async function requestAppointment() {
+  if (!form.availability_slot_id) {
+    error.value = 'Pick an available queue slot first'
+    return
+  }
   saving.value = true
   error.value = null
   try {
     await http.post('/portal/appointments', {
-      scheduled_start: new Date(form.scheduled_start).toISOString(),
+      availability_slot_id: form.availability_slot_id,
       service_category: form.service_category || null,
       customer_notes: form.customer_notes || null,
     })
     showForm.value = false
-    form.scheduled_start = ''
+    form.availability_slot_id = null
     form.customer_notes = ''
     await load()
   } catch (err) {
@@ -58,59 +90,121 @@ onMounted(() => void load())
       <div>
         <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#b8962d]">Bookings</p>
         <h1 class="font-display mt-1 text-3xl font-semibold text-black">Appointments</h1>
-        <p class="mt-2 text-sm text-black/55">Request a slot — we’ll confirm by phone or WhatsApp.</p>
+        <p class="mt-2 text-sm text-black/55">
+          Choose an open bay queue — only slots with remaining capacity are shown.
+        </p>
       </div>
-      <button class="ab-btn ab-btn-primary !rounded-2xl" type="button" @click="showForm = !showForm">
-        {{ showForm ? 'Close form' : 'Request appointment' }}
-      </button>
     </section>
-
-    <form
-      v-if="showForm"
-      class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
-      @submit.prevent="requestAppointment"
-    >
-      <div>
-        <label class="ab-label">Preferred date & time</label>
-        <input v-model="form.scheduled_start" class="ab-input" type="datetime-local" required />
-      </div>
-      <div>
-        <label class="ab-label">Service</label>
-        <input v-model="form.service_category" class="ab-input" />
-      </div>
-      <div class="sm:col-span-2">
-        <label class="ab-label">What seems wrong?</label>
-        <textarea v-model="form.customer_notes" class="ab-input min-h-24" placeholder="Optional notes for the advisor" />
-      </div>
-      <p class="text-xs text-black/45 sm:col-span-2">
-        Submitting a request does not lock a bay. AutoBay confirms every booking.
-      </p>
-      <button class="ab-btn ab-btn-primary !rounded-2xl sm:col-span-2" type="submit" :disabled="saving">
-        {{ saving ? 'Sending…' : 'Submit request' }}
-      </button>
-    </form>
 
     <p v-if="error" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
-    <p v-if="loading" class="text-sm text-black/50">Loading appointments…</p>
+    <p v-if="loading" class="text-sm text-black/50">Loading available dates…</p>
 
-    <section v-else class="space-y-3">
-      <h2 class="font-display text-xl font-semibold">Your requests</h2>
-      <div v-if="items.length" class="divide-y divide-[#efe6cf] overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white">
-        <article v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 px-4 py-4 sm:px-5">
-          <div>
-            <p class="font-semibold text-black">{{ new Date(item.scheduled_start).toLocaleString() }}</p>
-            <p class="mt-1 text-sm text-black/55">
-              {{ item.service_category || 'Service' }}
-              <span v-if="item.vehicle_registration"> · {{ item.vehicle_registration }}</span>
-            </p>
-            <p v-if="item.customer_notes" class="mt-2 text-sm text-black/45">{{ item.customer_notes }}</p>
+    <template v-else>
+      <section class="space-y-4">
+        <div class="flex items-end justify-between gap-3">
+          <h2 class="font-display text-xl font-semibold">Available dates</h2>
+          <p class="text-xs text-black/45">{{ slots.length }} open slot{{ slots.length === 1 ? '' : 's' }}</p>
+        </div>
+
+        <div v-if="slotsByDay.length" class="space-y-5">
+          <div v-for="group in slotsByDay" :key="group.day" class="space-y-2">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#b8962d]">{{ group.day }}</p>
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <button
+                v-for="slot in group.slots"
+                :key="slot.id"
+                type="button"
+                class="rounded-[1.15rem] border px-4 py-3 text-left transition"
+                :class="
+                  form.availability_slot_id === slot.id
+                    ? 'border-[#d4af37] bg-[#f7f3e8] ring-1 ring-[#d4af37]/50'
+                    : 'border-[#e8dfc4] bg-white hover:border-[#d4af37]/70 hover:bg-[#faf7f0]'
+                "
+                @click="pickSlot(slot)"
+              >
+                <p class="font-semibold text-black">
+                  {{
+                    new Date(slot.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  }}
+                  –
+                  {{ new Date(slot.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
+                </p>
+                <p class="mt-1 text-sm text-black/55">{{ slot.label || slot.service_category || 'Bay queue' }}</p>
+                <p class="mt-2 text-xs font-semibold text-[#1a3a1f]">
+                  {{ slot.remaining }} of {{ slot.capacity }} left
+                </p>
+              </button>
+            </div>
           </div>
-          <StatusBadge :status="item.status" />
-        </article>
-      </div>
-      <p v-else class="rounded-[1.25rem] border border-dashed border-[#e8dfc4] bg-white px-5 py-12 text-center text-black/45">
-        No appointments yet. Request your first slot above.
-      </p>
-    </section>
+        </div>
+        <p
+          v-else
+          class="rounded-[1.25rem] border border-dashed border-[#e8dfc4] bg-white px-5 py-12 text-center text-black/45"
+        >
+          No open slots right now. Check back soon or call the workshop.
+        </p>
+      </section>
+
+      <form
+        v-if="showForm && selectedSlot"
+        class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
+        @submit.prevent="requestAppointment"
+      >
+        <div class="sm:col-span-2 rounded-2xl bg-[#faf7f0] px-4 py-3">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#b8962d]">Selected queue</p>
+          <p class="mt-1 font-semibold text-black">{{ new Date(selectedSlot.starts_at).toLocaleString() }}</p>
+          <p class="text-sm text-black/55">
+            {{ selectedSlot.label || 'Bay queue' }} · {{ selectedSlot.remaining }} remaining
+          </p>
+        </div>
+        <div>
+          <label class="ab-label">Service</label>
+          <input v-model="form.service_category" class="ab-input" placeholder="General service" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="ab-label">What seems wrong?</label>
+          <textarea
+            v-model="form.customer_notes"
+            class="ab-input min-h-24"
+            placeholder="Optional notes for the advisor"
+          />
+        </div>
+        <p class="text-xs text-black/45 sm:col-span-2">
+          Booking claims one seat in this queue. AutoBay still confirms every request.
+        </p>
+        <div class="flex flex-wrap gap-2 sm:col-span-2">
+          <button class="ab-btn ab-btn-primary !rounded-2xl" type="submit" :disabled="saving">
+            {{ saving ? 'Booking…' : 'Book this slot' }}
+          </button>
+          <button class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="showForm = false">Cancel</button>
+        </div>
+      </form>
+
+      <section class="space-y-3">
+        <h2 class="font-display text-xl font-semibold">Your requests</h2>
+        <div
+          v-if="items.length"
+          class="divide-y divide-[#efe6cf] overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white"
+        >
+          <article v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 px-4 py-4 sm:px-5">
+            <div>
+              <p class="font-semibold text-black">{{ new Date(item.scheduled_start).toLocaleString() }}</p>
+              <p class="mt-1 text-sm text-black/55">
+                {{ item.slot_label || item.service_category || 'Service' }}
+                <span v-if="item.vehicle_registration"> · {{ item.vehicle_registration }}</span>
+              </p>
+              <p v-if="item.customer_notes" class="mt-2 text-sm text-black/45">{{ item.customer_notes }}</p>
+            </div>
+            <StatusBadge :status="item.status" />
+          </article>
+        </div>
+        <p
+          v-else
+          class="rounded-[1.25rem] border border-dashed border-[#e8dfc4] bg-white px-5 py-12 text-center text-black/45"
+        >
+          No appointments yet. Pick an available date above.
+        </p>
+      </section>
+    </template>
   </div>
 </template>

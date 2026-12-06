@@ -34,6 +34,11 @@ const router = createRouter({
           component: () => import('@/views/ReceptionView.vue'),
         },
         {
+          path: 'queues',
+          name: 'queues',
+          component: () => import('@/views/QueuesView.vue'),
+        },
+        {
           path: 'workshop',
           name: 'workshop',
           component: () => import('@/views/WorkshopView.vue'),
@@ -126,6 +131,10 @@ const router = createRouter({
     {
       path: '/reception',
       redirect: '/app/reception',
+    },
+    {
+      path: '/queues',
+      redirect: '/app/queues',
     },
     {
       path: '/workshop',

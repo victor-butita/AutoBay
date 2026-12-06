@@ -166,10 +166,26 @@ export interface Quotation {
   approvals: QuotationApproval[]
 }
 
+export interface AvailabilitySlot {
+  id: number
+  starts_at: string
+  ends_at: string
+  capacity: number
+  booked_count: number
+  remaining: number
+  service_category?: string | null
+  status: string
+  label?: string | null
+  notes?: string | null
+  created_at: string
+  is_bookable: boolean
+}
+
 export interface Appointment {
   id: number
   customer_id: number
   vehicle_id?: number | null
+  availability_slot_id?: number | null
   scheduled_start: string
   scheduled_end?: string | null
   status: string
@@ -180,6 +196,7 @@ export interface Appointment {
   updated_at: string
   customer_name?: string | null
   vehicle_registration?: string | null
+  slot_label?: string | null
 }
 
 export interface PortalMe {

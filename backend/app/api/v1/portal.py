@@ -7,7 +7,12 @@ from app.core.exceptions import ForbiddenError, NotFoundError
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.user import User
-from app.schemas.appointment import AppointmentListOut, AppointmentOut, AppointmentRequest
+from app.schemas.appointment import (
+    AppointmentListOut,
+    AppointmentOut,
+    AppointmentRequest,
+    AvailabilitySlotListOut,
+)
 from app.schemas.billing import InvoiceListOut, InvoiceOut, MpesaStkIn, PaymentOut
 from app.schemas.quotation import QuotationDecisionIn, QuotationListOut, QuotationOut
 from app.schemas.work_order import WorkOrderListOut, WorkOrderOut
@@ -119,6 +124,19 @@ def portal_decide_quotation(
     )
     db.commit()
     return result
+
+
+@router.get("/queues/slots", response_model=AvailabilitySlotListOut)
+def portal_available_slots(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> AvailabilitySlotListOut:
+    """Customers only see open future slots with remaining capacity."""
+    _portal_customer(db, current_user)
+    items, total = appointment_service.list_slots(
+        db, page=1, page_size=100, bookable_only=True
+    )
+    return AvailabilitySlotListOut(items=items, total=total)
 
 
 @router.get("/appointments", response_model=AppointmentListOut)
