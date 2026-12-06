@@ -4,20 +4,30 @@ import { useRoute } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import type { WorkOrder } from '@/types/api'
+import type { Quotation, WorkOrder } from '@/types/api'
 
 const route = useRoute()
 const job = ref<WorkOrder | null>(null)
+const quotations = ref<Quotation[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const saving = ref(false)
 const nextStatus = ref('')
 const reason = ref('')
+const showQuoteForm = ref(false)
 
 const notes = reactive({
   inspection_summary: '',
   diagnosis_notes: '',
   internal_notes: '',
+})
+
+const quoteForm = reactive({
+  customer_message: '',
+  discount_amount: '0',
+  items: [
+    { line_type: 'LABOUR', description: '', quantity: '1', unit_price: '', tax_rate: '16' },
+  ],
 })
 
 const nextOptions = computed(() => {
@@ -38,15 +48,23 @@ const nextOptions = computed(() => {
   return map[job.value?.status || ''] || []
 })
 
+function money(value: string | number) {
+  return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
 async function load() {
   loading.value = true
   error.value = null
   try {
-    const { data } = await http.get<WorkOrder>(`/work-orders/${route.params.id}`)
-    job.value = data
-    notes.inspection_summary = data.inspection_summary || ''
-    notes.diagnosis_notes = data.diagnosis_notes || ''
-    notes.internal_notes = data.internal_notes || ''
+    const [{ data: jobData }, { data: quoteData }] = await Promise.all([
+      http.get<WorkOrder>(`/work-orders/${route.params.id}`),
+      http.get<{ items: Quotation[] }>(`/work-orders/${route.params.id}/quotations`),
+    ])
+    job.value = jobData
+    quotations.value = quoteData.items
+    notes.inspection_summary = jobData.inspection_summary || ''
+    notes.diagnosis_notes = jobData.diagnosis_notes || ''
+    notes.internal_notes = jobData.internal_notes || ''
     nextStatus.value = nextOptions.value[0] || ''
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to load job card')
@@ -80,9 +98,76 @@ async function moveStatus() {
     })
     job.value = data
     reason.value = ''
-    nextStatus.value = (nextOptions.value[0] || '')
+    nextStatus.value = nextOptions.value[0] || ''
   } catch (err) {
     error.value = getErrorMessage(err, 'Status update failed')
+  } finally {
+    saving.value = false
+  }
+}
+
+function addQuoteLine() {
+  quoteForm.items.push({
+    line_type: 'PART',
+    description: '',
+    quantity: '1',
+    unit_price: '',
+    tax_rate: '16',
+  })
+}
+
+async function createQuotation() {
+  if (!job.value) return
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/work-orders/${job.value.id}/quotations`, {
+      customer_message: quoteForm.customer_message || null,
+      discount_amount: Number(quoteForm.discount_amount || 0),
+      items: quoteForm.items.map((item, index) => ({
+        line_type: item.line_type,
+        description: item.description,
+        quantity: Number(item.quantity || 1),
+        unit_price: Number(item.unit_price || 0),
+        tax_rate: Number(item.tax_rate || 16),
+        sort_order: index,
+      })),
+    })
+    showQuoteForm.value = false
+    quoteForm.customer_message = ''
+    quoteForm.discount_amount = '0'
+    quoteForm.items = [
+      { line_type: 'LABOUR', description: '', quantity: '1', unit_price: '', tax_rate: '16' },
+    ]
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to create quotation')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function sendQuotation(id: number) {
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/quotations/${id}/send`)
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to send quotation')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function decideQuotation(id: number, decision: 'APPROVED' | 'REJECTED') {
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/quotations/${id}/decide`, { decision })
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to record decision')
   } finally {
     saving.value = false
   }
@@ -105,15 +190,14 @@ onMounted(() => void load())
     <p v-else-if="error && !job" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
 
     <template v-else-if="job">
-      <section class="ab-fade-up overflow-hidden rounded-[1.75rem] bg-ink-950 text-white shadow-xl shadow-ink-950/20">
+      <section class="ab-fade-up overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-[#faf7f0]">
         <div class="relative px-6 py-8">
-          <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#c6a338]/15 blur-3xl" />
           <div class="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p class="text-xs font-extrabold uppercase tracking-[0.22em] text-white/40">Job card</p>
-              <h1 class="font-display mt-2 text-4xl font-extrabold tracking-tight sm:text-5xl">{{ job.job_card_number }}</h1>
-              <p class="mt-3 text-lg text-white/70">
-                <span class="font-display font-bold tracking-wide text-white">{{ job.vehicle_registration }}</span>
+              <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#b8962d]">Job card</p>
+              <h1 class="font-display mt-2 text-4xl font-semibold tracking-tight text-black sm:text-5xl">{{ job.job_card_number }}</h1>
+              <p class="mt-3 text-lg text-black/60">
+                <span class="font-display font-bold tracking-wide text-black">{{ job.vehicle_registration }}</span>
                 · {{ job.vehicle_label }} · {{ job.customer_name }}
               </p>
             </div>
@@ -130,19 +214,84 @@ onMounted(() => void load())
             <p class="text-xs font-extrabold uppercase tracking-[0.14em] text-ink-500">Reported issue</p>
             <p class="mt-2 text-xl font-semibold text-ink-950">{{ job.reported_issue }}</p>
             <p v-if="job.customer_description" class="mt-3 text-ink-500">{{ job.customer_description }}</p>
-            <div class="mt-5 grid gap-3 sm:grid-cols-3 text-sm">
+          </article>
+
+          <article class="ab-panel p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p class="text-ink-500">Priority</p>
-                <p class="font-bold">{{ job.priority }}</p>
+                <h2 class="font-display text-xl font-bold text-black">Quotations</h2>
+                <p class="text-sm text-black/50">Estimates stay separate from invoices.</p>
               </div>
+              <button class="ab-btn ab-btn-primary" type="button" @click="showQuoteForm = !showQuoteForm">
+                {{ showQuoteForm ? 'Close' : 'New quotation' }}
+              </button>
+            </div>
+
+            <form v-if="showQuoteForm" class="mt-4 space-y-3 border-t border-[#e8dfc4] pt-4" @submit.prevent="createQuotation">
               <div>
-                <p class="text-ink-500">Fuel in</p>
-                <p class="font-bold">{{ job.fuel_level?.replaceAll('_', ' ') || '—' }}</p>
+                <label class="ab-label">Message to customer</label>
+                <textarea v-model="quoteForm.customer_message" class="ab-input min-h-16" placeholder="Optional note on the estimate" />
               </div>
-              <div>
-                <p class="text-ink-500">Odometer in</p>
-                <p class="font-bold">{{ job.odometer_in?.toLocaleString() || '—' }}</p>
+              <div v-for="(item, index) in quoteForm.items" :key="index" class="grid gap-2 rounded-xl border border-[#e8dfc4] bg-[#faf7f0] p-3 md:grid-cols-12">
+                <select v-model="item.line_type" class="ab-input md:col-span-2">
+                  <option value="LABOUR">Labour</option>
+                  <option value="PART">Part</option>
+                  <option value="OTHER">Other</option>
+                </select>
+                <input v-model="item.description" class="ab-input md:col-span-5" placeholder="Description" required />
+                <input v-model="item.quantity" class="ab-input md:col-span-1" type="number" min="0.01" step="0.01" required />
+                <input v-model="item.unit_price" class="ab-input md:col-span-2" type="number" min="0" step="0.01" placeholder="Unit KES" required />
+                <input v-model="item.tax_rate" class="ab-input md:col-span-2" type="number" min="0" step="0.01" placeholder="VAT %" />
               </div>
+              <div class="flex flex-wrap items-end gap-3">
+                <div class="w-40">
+                  <label class="ab-label">Discount (KES)</label>
+                  <input v-model="quoteForm.discount_amount" class="ab-input" type="number" min="0" step="0.01" />
+                </div>
+                <button class="ab-btn ab-btn-ghost" type="button" @click="addQuoteLine">Add line</button>
+                <button class="ab-btn ab-btn-primary" type="submit" :disabled="saving">Save draft</button>
+              </div>
+            </form>
+
+            <div class="mt-4 space-y-3">
+              <article
+                v-for="quote in quotations"
+                :key="quote.id"
+                class="rounded-2xl border border-[#e8dfc4] p-4"
+              >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p class="font-semibold text-black">{{ quote.quotation_number }} · v{{ quote.version }}</p>
+                    <p class="text-sm text-black/50">{{ quote.currency }} {{ money(quote.total) }}</p>
+                  </div>
+                  <StatusBadge :status="quote.status" />
+                </div>
+                <ul class="mt-3 space-y-1 text-sm text-black/70">
+                  <li v-for="item in quote.items" :key="item.id">
+                    {{ item.description }} — {{ money(item.line_total) }}
+                  </li>
+                </ul>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <button
+                    v-if="quote.status === 'DRAFT'"
+                    class="ab-btn ab-btn-primary"
+                    type="button"
+                    :disabled="saving"
+                    @click="sendQuotation(quote.id)"
+                  >
+                    Send for approval
+                  </button>
+                  <template v-if="quote.status === 'AWAITING_APPROVAL' || quote.status === 'SENT'">
+                    <button class="ab-btn ab-btn-primary" type="button" :disabled="saving" @click="decideQuotation(quote.id, 'APPROVED')">
+                      Mark approved
+                    </button>
+                    <button class="ab-btn ab-btn-ghost" type="button" :disabled="saving" @click="decideQuotation(quote.id, 'REJECTED')">
+                      Mark rejected
+                    </button>
+                  </template>
+                </div>
+              </article>
+              <p v-if="!quotations.length" class="py-6 text-center text-sm text-black/45">No quotations yet.</p>
             </div>
           </article>
 
@@ -161,7 +310,7 @@ onMounted(() => void load())
                 <label class="ab-label">Internal notes</label>
                 <textarea v-model="notes.internal_notes" class="ab-input min-h-20" />
               </div>
-              <button class="ab-btn ab-btn-dark" type="button" :disabled="saving" @click="saveNotes">
+              <button class="ab-btn ab-btn-primary" type="button" :disabled="saving" @click="saveNotes">
                 {{ saving ? 'Saving…' : 'Save notes' }}
               </button>
             </div>
@@ -192,30 +341,12 @@ onMounted(() => void load())
           </article>
 
           <article class="ab-panel p-5">
-            <h2 class="font-display text-xl font-bold">Condition at intake</h2>
-            <div class="mt-3 space-y-3 text-sm">
-              <div>
-                <p class="text-ink-500">Damage / exterior</p>
-                <p class="font-medium text-ink-900">{{ job.damage_notes || job.exterior_condition || '—' }}</p>
-              </div>
-              <div>
-                <p class="text-ink-500">Belongings</p>
-                <p class="font-medium text-ink-900">{{ job.belongings || '—' }}</p>
-              </div>
-              <div>
-                <p class="text-ink-500">Customer phone</p>
-                <p class="font-medium text-ink-900">{{ job.customer_phone || '—' }}</p>
-              </div>
-            </div>
-          </article>
-
-          <article class="ab-panel p-5">
             <h2 class="font-display text-xl font-bold">Status history</h2>
             <ol class="mt-4 space-y-3">
               <li
                 v-for="item in job.status_history || []"
                 :key="item.id"
-                class="rounded-xl border border-ink-900/6 bg-white/70 px-3 py-3"
+                class="rounded-xl border border-[#e8dfc4] bg-white px-3 py-3"
               >
                 <div class="flex items-center justify-between gap-2">
                   <StatusBadge :status="item.to_status" />

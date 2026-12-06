@@ -58,6 +58,16 @@ class ForbiddenError(AppError):
         )
 
 
+class ValidationAppError(AppError):
+    def __init__(self, message: str, details: Optional[Any] = None) -> None:
+        super().__init__(
+            message,
+            code="validation_error",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            details=details,
+        )
+
+
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,

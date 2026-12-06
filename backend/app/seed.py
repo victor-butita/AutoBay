@@ -1,9 +1,10 @@
-"""Seed roles, permissions and a default garage owner account."""
+"""Seed roles, permissions and default accounts."""
 
 from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
+from app.models.customer import Customer
 from app.models.role import Permission, Role
 from app.models.user import User
 
@@ -21,6 +22,13 @@ PERMISSIONS = [
     ("work_orders.read", "View work orders and workshop board"),
     ("work_orders.create", "Create reception / job cards"),
     ("work_orders.update", "Update work order status and notes"),
+    ("quotations.read", "View quotations"),
+    ("quotations.create", "Create and edit draft quotations"),
+    ("quotations.send", "Send quotations to customers"),
+    ("quotations.approve", "Record customer quotation decisions (staff-assisted)"),
+    ("appointments.read", "View appointments"),
+    ("appointments.create", "Create appointments"),
+    ("appointments.update", "Update appointments"),
     ("portal.self", "Access own customer portal data"),
 ]
 
@@ -39,6 +47,13 @@ ROLE_PERMISSIONS = {
         "work_orders.read",
         "work_orders.create",
         "work_orders.update",
+        "quotations.read",
+        "quotations.create",
+        "quotations.send",
+        "quotations.approve",
+        "appointments.read",
+        "appointments.create",
+        "appointments.update",
     ],
     "service_advisor": [
         "customers.read",
@@ -50,6 +65,13 @@ ROLE_PERMISSIONS = {
         "work_orders.read",
         "work_orders.create",
         "work_orders.update",
+        "quotations.read",
+        "quotations.create",
+        "quotations.send",
+        "quotations.approve",
+        "appointments.read",
+        "appointments.create",
+        "appointments.update",
     ],
     "customer": ["portal.self", "vehicles.read"],
 }
@@ -113,6 +135,40 @@ def seed_reference_data() -> None:
             )
             db.add(advisor)
 
+        customer_email = "jane@example.com"
+        customer_user = db.scalar(select(User).where(User.email == customer_email))
+        if not customer_user:
+            customer_user = User(
+                email=customer_email,
+                phone="+254712345678",
+                full_name="Jane Wanjiku",
+                hashed_password=hash_password("ChangeMe123!"),
+                is_active=True,
+                is_staff=False,
+                roles=[role_map["customer"]],
+            )
+            db.add(customer_user)
+            db.flush()
+
+        customer = db.scalar(select(Customer).where(Customer.user_id == customer_user.id))
+        if not customer:
+            customer = db.scalar(select(Customer).where(Customer.phone == "+254712345678"))
+            if customer:
+                customer.user_id = customer_user.id
+                if not customer.email:
+                    customer.email = customer_email
+            else:
+                customer = Customer(
+                    user_id=customer_user.id,
+                    first_name="Jane",
+                    last_name="Wanjiku",
+                    phone="+254712345678",
+                    email=customer_email,
+                    city="Nairobi",
+                    segment="retail",
+                )
+                db.add(customer)
+
         db.commit()
     finally:
         db.close()
@@ -120,4 +176,7 @@ def seed_reference_data() -> None:
 
 if __name__ == "__main__":
     seed_reference_data()
-    print("Seed complete. Default owner: owner@autobay.co.ke / ChangeMe123!")
+    print("Seed complete.")
+    print("  owner@autobay.co.ke / ChangeMe123!")
+    print("  advisor@autobay.co.ke / ChangeMe123!")
+    print("  jane@example.com / ChangeMe123! (customer portal)")

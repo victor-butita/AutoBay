@@ -8,6 +8,7 @@ from app.db.base import Base, TimestampMixin, utcnow
 
 if TYPE_CHECKING:
     from app.models.customer import Customer
+    from app.models.quotation import Quotation
     from app.models.user import User
     from app.models.vehicle import Vehicle
 
@@ -43,6 +44,11 @@ class WorkOrder(Base, TimestampMixin):
         back_populates="work_order",
         cascade="all, delete-orphan",
         order_by="WorkOrderStatusHistory.created_at",
+    )
+    quotations: Mapped[List["Quotation"]] = relationship(
+        back_populates="work_order",
+        cascade="all, delete-orphan",
+        order_by="Quotation.version.desc()",
     )
 
 

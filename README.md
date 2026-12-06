@@ -2,11 +2,11 @@
 
 Smart Garage & Automotive Service Management Platform.
 
-AutoBay digitises automotive service operations for garage staff and vehicle owners — from customer/vehicle registry through (upcoming) reception, repairs, parts, invoicing and M-Pesa payments.
+AutoBay digitises automotive service operations for garage staff and vehicle owners — from customer/vehicle registry through reception, quotations, repairs, and (upcoming) parts, invoicing and M-Pesa payments.
 
 ## Status
 
-**Phase 1–2 runnable locally**
+**Phase 1–3 runnable locally**
 
 Completed:
 
@@ -14,11 +14,14 @@ Completed:
 - SQLite persistence via SQLAlchemy + Alembic (MariaDB later)
 - Customer CRM and vehicle registry
 - Vehicle reception → job cards → status machine → workshop board
-- Redesigned Vue admin UI (Syne/Manrope, dark operations rail, reception wizard)
-- Seeded owner and advisor accounts
+- Versioned quotations with staff send + customer digital approve/reject
+- Customer portal (jobs, quotations, appointment requests)
+- Console email notifier when quotations are sent
+- Bright gold / near-gold Vue admin + portal UI
+- Seeded owner, advisor and customer accounts
 - Host Africa deployment notes
 
-Still pending: quotations/approvals, customer portal, inventory, POS/M-Pesa, analytics.
+Still pending: inventory/procurement (Phase 4), POS/M-Pesa (Phase 5), analytics (Phase 6), production hardening (Phase 7).
 
 ## Stack
 
@@ -58,21 +61,29 @@ App: [http://127.0.0.1:5173](http://127.0.0.1:5173)
 
 Vite proxies `/api` to the backend.
 
-### Default staff login
+### Default logins
 
 | Email | Password | Role |
 | --- | --- | --- |
-| `owner@autobay.co.ke` | `ChangeMe123!` | Garage Owner |
-| `advisor@autobay.co.ke` | `ChangeMe123!` | Service Advisor |
+| `owner@autobay.co.ke` | `ChangeMe123!` | Garage Owner (admin) |
+| `advisor@autobay.co.ke` | `ChangeMe123!` | Service Advisor (admin) |
+| `jane@example.com` | `ChangeMe123!` | Customer portal |
 
 Change these before any production deploy on Host Africa.
+
+### Quotation → portal approval flow
+
+1. Staff opens a job card → **New quotation** → add labour/parts lines → **Save draft**
+2. **Send for approval** (moves job to `AWAITING_CUSTOMER_APPROVAL`, logs email to console)
+3. Customer signs in as Jane → opens the job → approves the quotation
+4. Job moves to `APPROVED`
 
 ## Repository layout
 
 ```text
 AutoBay/
 ├── backend/           # FastAPI API
-├── frontend/          # Vue 3 admin portal
+├── frontend/          # Vue 3 admin + customer portal
 ├── docs/              # BRD and design documents
 ├── infrastructure/    # Host Africa notes
 ├── scripts/           # Generators and utilities

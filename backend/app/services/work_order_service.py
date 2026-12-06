@@ -175,9 +175,14 @@ def list_work_orders(
     page_size: int = 20,
     search: Optional[str] = None,
     status: Optional[str] = None,
+    customer_id: Optional[int] = None,
 ) -> Tuple[list[WorkOrderOut], int]:
     stmt = _load_query()
     count_stmt = select(func.count(WorkOrder.id))
+
+    if customer_id:
+        stmt = stmt.where(WorkOrder.customer_id == customer_id)
+        count_stmt = count_stmt.where(WorkOrder.customer_id == customer_id)
 
     if status:
         stmt = stmt.where(WorkOrder.status == status.upper())

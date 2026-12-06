@@ -119,6 +119,78 @@ export interface WorkshopBoardResponse {
   columns: Record<string, WorkOrder[]>
 }
 
+export interface QuotationItem {
+  id: number
+  line_type: string
+  description: string
+  quantity: string | number
+  unit_price: string | number
+  tax_rate: string | number
+  line_total: string | number
+  sort_order: number
+  is_optional: boolean
+}
+
+export interface QuotationApproval {
+  id: number
+  decision: string
+  channel: string
+  comment?: string | null
+  decided_by_user_id?: number | null
+  created_at: string
+}
+
+export interface Quotation {
+  id: number
+  work_order_id: number
+  quotation_number: string
+  version: number
+  status: string
+  currency: string
+  notes?: string | null
+  customer_message?: string | null
+  valid_until?: string | null
+  subtotal: string | number
+  tax_amount: string | number
+  discount_amount: string | number
+  total: string | number
+  created_by_id?: number | null
+  sent_at?: string | null
+  decided_at?: string | null
+  created_at: string
+  updated_at: string
+  job_card_number?: string | null
+  customer_name?: string | null
+  vehicle_registration?: string | null
+  items: QuotationItem[]
+  approvals: QuotationApproval[]
+}
+
+export interface Appointment {
+  id: number
+  customer_id: number
+  vehicle_id?: number | null
+  scheduled_start: string
+  scheduled_end?: string | null
+  status: string
+  service_category?: string | null
+  notes?: string | null
+  customer_notes?: string | null
+  created_at: string
+  updated_at: string
+  customer_name?: string | null
+  vehicle_registration?: string | null
+}
+
+export interface PortalMe {
+  user_id: number
+  email: string
+  full_name: string
+  customer_id: number
+  customer_name: string
+  phone: string
+}
+
 export interface ApiError {
   code?: string
   message?: string

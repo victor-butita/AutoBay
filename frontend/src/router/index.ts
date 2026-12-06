@@ -59,6 +59,33 @@ const router = createRouter({
         },
       ],
     },
+    {
+      path: '/portal',
+      component: () => import('@/layouts/PortalLayout.vue'),
+      meta: { requiresAuth: true, portalOnly: true },
+      children: [
+        {
+          path: '',
+          name: 'portal-home',
+          component: () => import('@/views/portal/PortalHomeView.vue'),
+        },
+        {
+          path: 'jobs/:id',
+          name: 'portal-job',
+          component: () => import('@/views/portal/PortalJobView.vue'),
+        },
+        {
+          path: 'quotations/:id',
+          name: 'portal-quotation',
+          component: () => import('@/views/portal/PortalQuotationView.vue'),
+        },
+        {
+          path: 'appointments',
+          name: 'portal-appointments',
+          component: () => import('@/views/portal/PortalAppointmentsView.vue'),
+        },
+      ],
+    },
   ],
 })
 
@@ -77,6 +104,7 @@ router.beforeEach(async (to) => {
         }
       }
       if (auth.isStaff) return { name: 'dashboard' }
+      return { name: 'portal-home' }
     }
     return true
   }
@@ -95,7 +123,11 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.staffOnly && !auth.isStaff) {
-    return { name: 'login' }
+    return { name: 'portal-home' }
+  }
+
+  if (to.meta.portalOnly && auth.isStaff) {
+    return { name: 'dashboard' }
   }
 
   return true
