@@ -16,6 +16,7 @@ const nav = [
   { name: 'Inventory', to: '/inventory', match: ['inventory'] },
   { name: 'Procurement', to: '/procurement', match: ['procurement'] },
   { name: 'POS', to: '/billing', match: ['billing'] },
+  { name: 'Analytics', to: '/analytics', match: ['analytics'] },
   { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'] },
   { name: 'Vehicles', to: '/vehicles', match: ['vehicles'] },
 ]

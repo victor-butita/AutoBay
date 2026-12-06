@@ -10,6 +10,8 @@ const loading = ref(true)
 const customerTotal = ref(0)
 const vehicleTotal = ref(0)
 const activeJobs = ref(0)
+const collectedPeriod = ref<number | null>(null)
+const outstandingAr = ref<number | null>(null)
 const recentJobs = ref<WorkOrder[]>([])
 const statusCounts = ref({
   inspection: 0,
@@ -18,6 +20,10 @@ const statusCounts = ref({
   quality: 0,
   completed: 0,
 })
+
+function money(v: number) {
+  return v.toLocaleString(undefined, { maximumFractionDigits: 0 })
+}
 
 const greetingName = computed(() => {
   const parts = (auth.user?.full_name || '').trim().split(/\s+/).filter(Boolean)
@@ -56,11 +62,15 @@ const donutStyle = computed(() => {
 
 onMounted(async () => {
   try {
-    const [customers, vehicles, jobs, board] = await Promise.all([
+    const [customers, vehicles, jobs, board, analytics] = await Promise.all([
       http.get<CustomerListResponse>('/customers', { params: { page: 1, page_size: 1 } }),
       http.get<VehicleListResponse>('/vehicles', { params: { page: 1, page_size: 1 } }),
       http.get<WorkOrderListResponse>('/work-orders', { params: { page: 1, page_size: 5 } }),
       http.get<WorkshopBoardResponse>('/work-orders/board'),
+      http.get<{ weekly: { collected_period: string | number; outstanding_ar: string | number; active_jobs: number } }>(
+        '/analytics',
+        { params: { days: 30 } },
+      ).catch(() => null),
     ])
     customerTotal.value = customers.data.total
     vehicleTotal.value = vehicles.data.total
@@ -78,6 +88,13 @@ onMounted(async () => {
       statusCounts.value.inProgress +
       statusCounts.value.awaitingParts +
       statusCounts.value.quality
+    if (analytics?.data?.weekly) {
+      collectedPeriod.value = Number(analytics.data.weekly.collected_period || 0)
+      outstandingAr.value = Number(analytics.data.weekly.outstanding_ar || 0)
+      if (analytics.data.weekly.active_jobs != null) {
+        activeJobs.value = analytics.data.weekly.active_jobs
+      }
+    }
   } finally {
     loading.value = false
   }
@@ -131,9 +148,13 @@ onMounted(async () => {
       <article class="ab-panel ab-fade-up ab-fade-up-delay-3 p-5">
         <div class="flex items-start justify-between">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Revenue (MTD)</p>
-            <p class="font-display mt-3 text-4xl font-semibold text-black">—</p>
-            <p class="mt-1 text-xs text-black/40">Billing next</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Collected (30d)</p>
+            <p class="font-display mt-3 text-4xl font-semibold text-black">
+              {{ loading || collectedPeriod == null ? '—' : `KES ${money(collectedPeriod)}` }}
+            </p>
+            <p class="mt-1 text-xs text-black/40">
+              AR {{ outstandingAr == null ? '—' : `KES ${money(outstandingAr)}` }}
+            </p>
           </div>
           <span class="ab-kpi-icon">KES</span>
         </div>
@@ -194,13 +215,12 @@ onMounted(async () => {
           <RouterLink class="rounded-2xl border border-[#e8dfc4] px-4 py-4 font-semibold text-black hover:border-[#d4af37]/50 hover:bg-[#faf7f0]" :to="{ name: 'workshop' }">
             Workshop board
           </RouterLink>
-          <RouterLink class="rounded-2xl border border-[#e8dfc4] px-4 py-4 font-semibold text-black hover:border-[#d4af37]/50 hover:bg-[#faf7f0]" :to="{ name: 'customers' }">
-            Add customer
+          <RouterLink class="rounded-2xl border border-[#e8dfc4] px-4 py-4 font-semibold text-black hover:border-[#d4af37]/50 hover:bg-[#faf7f0]" :to="{ name: 'billing' }">
+            Open POS
           </RouterLink>
-          <div class="rounded-2xl border border-dashed border-[#e8dfc4] px-4 py-4 text-black/40">
-            Generate invoice
-            <p class="mt-1 text-xs">Phase 5</p>
-          </div>
+          <RouterLink class="rounded-2xl border border-[#e8dfc4] px-4 py-4 font-semibold text-black hover:border-[#d4af37]/50 hover:bg-[#faf7f0]" :to="{ name: 'analytics' }">
+            Analytics
+          </RouterLink>
         </div>
       </article>
 

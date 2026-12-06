@@ -40,6 +40,8 @@ PERMISSIONS = [
     ("invoices.read", "View invoices and revenue reports"),
     ("invoices.create", "Create invoices from jobs/quotations"),
     ("payments.create", "Collect cash/bank/M-Pesa payments"),
+    ("analytics.read", "View analytics KPI packs and snapshots"),
+    ("audit.read", "View system audit logs"),
     ("portal.self", "Access own customer portal data"),
 ]
 
@@ -81,6 +83,8 @@ ROLE_PERMISSIONS = {
         "appointments.update",
         *INVENTORY_PERMS,
         *BILLING_PERMS,
+        "analytics.read",
+        "audit.read",
     ],
     "service_advisor": [
         "customers.read",
@@ -105,6 +109,7 @@ ROLE_PERMISSIONS = {
         "invoices.read",
         "invoices.create",
         "payments.create",
+        "analytics.read",
     ],
     "customer": ["portal.self", "vehicles.read"],
 }

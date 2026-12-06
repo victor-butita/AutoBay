@@ -72,6 +72,11 @@ const router = createRouter({
           name: 'billing',
           component: () => import('@/views/BillingView.vue'),
         },
+        {
+          path: 'analytics',
+          name: 'analytics',
+          component: () => import('@/views/AnalyticsView.vue'),
+        },
       ],
     },
     {

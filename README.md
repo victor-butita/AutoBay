@@ -6,7 +6,7 @@ AutoBay digitises automotive service operations for garage staff and vehicle own
 
 ## Status
 
-**Phase 1–5 runnable locally**
+**Phase 1–6 runnable locally**
 
 Completed:
 
@@ -19,13 +19,13 @@ Completed:
 - Console email notifier when quotations are sent
 - Parts catalogue, stock ledger, suppliers, PO → GRN receiving
 - Reserve and issue parts against job cards
-- Invoices from approved quotations, cash/bank POS, M-Pesa STK (mock locally; Daraja when configured)
-- Verified payment required before invoice closes (STK initiate ≠ paid)
+- Working POS: job/plate lookup, cart, tender/change, verified M-Pesa, receipt print
+- Analytics KPI pack, financial/ops/inventory snapshots, audit log viewer
 - Bright gold / near-gold Vue admin + portal UI
 - Seeded owner, advisor, customer accounts and sample stock
 - Host Africa deployment notes
 
-Still pending: analytics (Phase 6), production hardening (Phase 7).
+Still pending: production hardening (Phase 7).
 
 ## Stack
 
