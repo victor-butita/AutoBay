@@ -8,12 +8,14 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.billing import (
     CashPaymentIn,
+    CashPaymentOut,
     InvoiceCreate,
     InvoiceListOut,
     InvoiceOut,
     MpesaSimulateIn,
     MpesaStkIn,
     PaymentOut,
+    PosLookupOut,
     RevenueReportOut,
 )
 from app.services import billing_service
@@ -21,14 +23,24 @@ from app.services import billing_service
 router = APIRouter(tags=["Billing"])
 
 
+@router.get("/pos/lookup", response_model=PosLookupOut)
+def pos_lookup(
+    q: str = Query(..., min_length=2, max_length=80),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permissions("invoices.read")),
+) -> PosLookupOut:
+    return billing_service.pos_lookup(db, q)
+
+
 @router.get("/invoices", response_model=InvoiceListOut)
 def list_invoices(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
+    status: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("invoices.read")),
 ) -> InvoiceListOut:
-    return billing_service.list_invoices(db, page=page, page_size=page_size)
+    return billing_service.list_invoices(db, page=page, page_size=page_size, status=status)
 
 
 @router.post("/invoices", response_model=InvoiceOut, status_code=201)
@@ -51,13 +63,13 @@ def get_invoice(
     return billing_service.get_invoice(db, invoice_id)
 
 
-@router.post("/invoices/{invoice_id}/payments/cash", response_model=PaymentOut, status_code=201)
+@router.post("/invoices/{invoice_id}/payments/cash", response_model=CashPaymentOut, status_code=201)
 def cash_payment(
     invoice_id: int,
     payload: CashPaymentIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permissions("payments.create")),
-) -> PaymentOut:
+) -> CashPaymentOut:
     result = billing_service.record_cash_payment(db, invoice_id, payload, actor=current_user)
     db.commit()
     return result
@@ -73,6 +85,15 @@ def mpesa_stk(
     result = billing_service.initiate_mpesa_stk(db, invoice_id, payload, actor=current_user)
     db.commit()
     return result
+
+
+@router.get("/payments/{payment_id}", response_model=PaymentOut)
+def get_payment(
+    payment_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permissions("payments.create")),
+) -> PaymentOut:
+    return billing_service.get_payment(db, payment_id)
 
 
 @router.post("/payments/mpesa/callback")

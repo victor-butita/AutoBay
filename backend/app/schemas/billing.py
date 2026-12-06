@@ -97,10 +97,18 @@ class InvoiceListOut(BaseModel):
 
 
 class CashPaymentIn(BaseModel):
-    amount: Decimal = Field(gt=0)
+    amount: Optional[Decimal] = Field(default=None, gt=0)
+    amount_tendered: Optional[Decimal] = Field(default=None, ge=0)
     method: str = Field(default="CASH", pattern="^(CASH|BANK_TRANSFER|CARD)$")
     reference: Optional[str] = Field(default=None, max_length=100)
     notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class CashPaymentOut(BaseModel):
+    payment: PaymentOut
+    invoice: InvoiceOut
+    amount_tendered: Optional[Decimal] = None
+    change_due: Decimal = Decimal("0.00")
 
 
 class MpesaStkIn(BaseModel):
@@ -111,6 +119,34 @@ class MpesaStkIn(BaseModel):
 class MpesaSimulateIn(BaseModel):
     success: bool = True
     result_desc: Optional[str] = "The service request is processed successfully."
+
+
+class PosQuoteLineOut(BaseModel):
+    quotation_item_id: Optional[int] = None
+    line_type: str
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    tax_rate: Decimal
+    line_total: Decimal
+
+
+class PosLookupOut(BaseModel):
+    work_order_id: int
+    job_card_number: str
+    status: str
+    customer_id: int
+    customer_name: str
+    customer_phone: Optional[str] = None
+    vehicle_registration: Optional[str] = None
+    vehicle_label: Optional[str] = None
+    quotation_id: Optional[int] = None
+    quotation_number: Optional[str] = None
+    discount_amount: Decimal = Decimal("0.00")
+    lines: List[PosQuoteLineOut] = []
+    open_invoice: Optional[InvoiceOut] = None
+    can_invoice: bool = False
+    message: Optional[str] = None
 
 
 class RevenueReportOut(BaseModel):

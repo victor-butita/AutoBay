@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.work_order import WorkOrder
 from app.schemas.billing import (
     CashPaymentIn,
+    CashPaymentOut,
     InvoiceCreate,
     InvoiceItemIn,
     InvoiceItemOut,
@@ -22,6 +23,8 @@ from app.schemas.billing import (
     MpesaStkIn,
     PaymentAttemptOut,
     PaymentOut,
+    PosLookupOut,
+    PosQuoteLineOut,
     RevenueReportOut,
 )
 from app.services.audit import write_audit
@@ -158,7 +161,14 @@ def _refresh_invoice_balances(invoice: Invoice) -> None:
         invoice.paid_at = None
 
 
-def list_invoices(db: Session, *, page: int = 1, page_size: int = 50, customer_id: Optional[int] = None) -> InvoiceListOut:
+def list_invoices(
+    db: Session,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+    customer_id: Optional[int] = None,
+    status: Optional[str] = None,
+) -> InvoiceListOut:
     stmt = select(Invoice).options(
         selectinload(Invoice.items),
         selectinload(Invoice.payments).selectinload(Payment.attempts),
@@ -169,6 +179,14 @@ def list_invoices(db: Session, *, page: int = 1, page_size: int = 50, customer_i
     if customer_id:
         stmt = stmt.where(Invoice.customer_id == customer_id)
         count_stmt = count_stmt.where(Invoice.customer_id == customer_id)
+    if status:
+        statuses = [s.strip().upper() for s in status.split(",") if s.strip()]
+        if len(statuses) == 1:
+            stmt = stmt.where(Invoice.status == statuses[0])
+            count_stmt = count_stmt.where(Invoice.status == statuses[0])
+        elif statuses:
+            stmt = stmt.where(Invoice.status.in_(statuses))
+            count_stmt = count_stmt.where(Invoice.status.in_(statuses))
     total = db.scalar(count_stmt) or 0
     rows = db.scalars(stmt.order_by(Invoice.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     return InvoiceListOut(items=[_invoice_out(r) for r in rows], total=total)
@@ -183,10 +201,33 @@ def create_invoice(db: Session, payload: InvoiceCreate, *, actor: User) -> Invoi
     if work_order.status in {"CANCELLED"}:
         raise ConflictError("Cannot invoice a cancelled job")
 
+    open_existing = db.scalar(
+        select(Invoice)
+        .where(
+            Invoice.work_order_id == work_order.id,
+            Invoice.status.in_(["ISSUED", "PARTIAL"]),
+        )
+        .order_by(Invoice.id.desc())
+        .limit(1)
+    )
+    if open_existing:
+        raise ConflictError(f"Open invoice {open_existing.invoice_number} already exists for this job")
+
     items_in: List[InvoiceItemIn] = []
     quotation_id = payload.quotation_id
+    discount = payload.discount_amount
 
-    if quotation_id:
+    # POS cart lines win when provided (still optionally linked to a quotation).
+    if payload.items:
+        items_in = payload.items
+        discount = payload.discount_amount
+        if quotation_id:
+            quotation = db.scalar(select(Quotation).where(Quotation.id == quotation_id))
+            if not quotation or quotation.work_order_id != work_order.id:
+                raise NotFoundError("Quotation not found for this job")
+            if quotation.status != "APPROVED":
+                raise ConflictError("Only approved quotations can be invoiced")
+    elif quotation_id:
         quotation = db.scalar(
             select(Quotation)
             .where(Quotation.id == quotation_id)
@@ -209,9 +250,6 @@ def create_invoice(db: Session, payload: InvoiceCreate, *, actor: User) -> Invoi
             for item in quotation.items
         ]
         discount = quotation.discount_amount
-    elif payload.items:
-        items_in = payload.items
-        discount = payload.discount_amount
     else:
         # Prefer latest approved quotation automatically.
         quotation = db.scalar(
@@ -238,7 +276,10 @@ def create_invoice(db: Session, payload: InvoiceCreate, *, actor: User) -> Invoi
         ]
         discount = quotation.discount_amount
 
-    subtotal, tax_amount, total = _recompute(items_in, discount if quotation_id else payload.discount_amount)
+    if not items_in:
+        raise ValidationAppError("Invoice needs at least one line item")
+
+    subtotal, tax_amount, total = _recompute(items_in, discount)
     now = datetime.now(timezone.utc)
     invoice = Invoice(
         invoice_number=_next_invoice_number(db),
@@ -249,7 +290,7 @@ def create_invoice(db: Session, payload: InvoiceCreate, *, actor: User) -> Invoi
         currency="KES",
         subtotal=subtotal,
         tax_amount=tax_amount,
-        discount_amount=_money(discount if quotation_id else payload.discount_amount),
+        discount_amount=_money(discount),
         total=total,
         amount_paid=Decimal("0.00"),
         balance_due=total,
@@ -284,13 +325,30 @@ def create_invoice(db: Session, payload: InvoiceCreate, *, actor: User) -> Invoi
     return _invoice_out(_load_invoice(db, invoice.id))
 
 
-def record_cash_payment(db: Session, invoice_id: int, payload: CashPaymentIn, *, actor: User) -> PaymentOut:
+def record_cash_payment(db: Session, invoice_id: int, payload: CashPaymentIn, *, actor: User) -> CashPaymentOut:
     invoice = _load_invoice(db, invoice_id)
     if invoice.status in {"VOID", "PAID"}:
         raise ConflictError("Invoice is not open for payment")
-    amount = _money(payload.amount)
+
+    amount = _money(payload.amount) if payload.amount is not None else invoice.balance_due
+    if amount <= 0:
+        raise ValidationAppError("Payment amount must be greater than zero")
     if amount > invoice.balance_due:
         raise ValidationAppError("Amount exceeds balance due")
+
+    tendered = _money(payload.amount_tendered) if payload.amount_tendered is not None else None
+    change_due = Decimal("0.00")
+    if payload.method == "CASH" and tendered is not None:
+        if tendered < amount:
+            raise ValidationAppError("Amount tendered is less than payment amount")
+        change_due = _money(tendered - amount)
+
+    note_parts = []
+    if payload.notes:
+        note_parts.append(payload.notes)
+    if tendered is not None:
+        note_parts.append(f"Tendered {_money(tendered)}; change {change_due}")
+    notes = " | ".join(note_parts) if note_parts else None
 
     payment = Payment(
         invoice_id=invoice.id,
@@ -299,7 +357,7 @@ def record_cash_payment(db: Session, invoice_id: int, payload: CashPaymentIn, *,
         amount=amount,
         currency=invoice.currency,
         reference=payload.reference,
-        notes=payload.notes,
+        notes=notes,
         received_by_id=actor.id,
         verified_at=datetime.now(timezone.utc),
     )
@@ -316,7 +374,120 @@ def record_cash_payment(db: Session, invoice_id: int, payload: CashPaymentIn, *,
         summary=f"{payload.method} {amount} on {invoice.invoice_number}",
     )
     db.flush()
+    return CashPaymentOut(
+        payment=_payment_out(payment),
+        invoice=_invoice_out(_load_invoice(db, invoice.id)),
+        amount_tendered=tendered,
+        change_due=change_due,
+    )
+
+
+def get_payment(db: Session, payment_id: int) -> PaymentOut:
+    payment = db.scalar(
+        select(Payment)
+        .where(Payment.id == payment_id)
+        .options(selectinload(Payment.attempts))
+    )
+    if not payment:
+        raise NotFoundError("Payment not found")
     return _payment_out(payment)
+
+
+def pos_lookup(db: Session, query: str) -> PosLookupOut:
+    term = (query or "").strip()
+    if len(term) < 2:
+        raise ValidationAppError("Enter a job card number or plate (min 2 characters)")
+
+    items, _total = work_order_service.list_work_orders(db, page=1, page_size=5, search=term)
+    if not items:
+        raise NotFoundError("No job found for that search")
+    order = work_order_service.get_work_order(db, items[0].id)
+
+    open_invoice_row = db.scalar(
+        select(Invoice)
+        .where(
+            Invoice.work_order_id == order.id,
+            Invoice.status.in_(["ISSUED", "PARTIAL"]),
+        )
+        .order_by(Invoice.id.desc())
+        .limit(1)
+    )
+    open_invoice = _invoice_out(_load_invoice(db, open_invoice_row.id)) if open_invoice_row else None
+
+    quotation = db.scalar(
+        select(Quotation)
+        .where(Quotation.work_order_id == order.id, Quotation.status == "APPROVED")
+        .options(selectinload(Quotation.items))
+        .order_by(Quotation.version.desc())
+        .limit(1)
+    )
+
+    lines: List[PosQuoteLineOut] = []
+    quotation_id = None
+    quotation_number = None
+    discount = Decimal("0.00")
+    can_invoice = False
+    message = None
+
+    if open_invoice:
+        lines = [
+            PosQuoteLineOut(
+                quotation_item_id=item.quotation_item_id,
+                line_type=item.line_type,
+                description=item.description,
+                quantity=item.quantity,
+                unit_price=item.unit_price,
+                tax_rate=item.tax_rate,
+                line_total=item.line_total,
+            )
+            for item in open_invoice.items
+        ]
+        discount = open_invoice.discount_amount
+        quotation_id = open_invoice.quotation_id
+        message = f"Resuming open invoice {open_invoice.invoice_number}"
+    elif quotation:
+        quotation_id = quotation.id
+        quotation_number = quotation.quotation_number
+        discount = quotation.discount_amount
+        lines = [
+            PosQuoteLineOut(
+                quotation_item_id=item.id,
+                line_type=item.line_type,
+                description=item.description,
+                quantity=item.quantity,
+                unit_price=item.unit_price,
+                tax_rate=item.tax_rate,
+                line_total=item.line_total,
+            )
+            for item in quotation.items
+        ]
+        can_invoice = True
+    else:
+        message = "No approved quotation — add lines manually to invoice"
+        can_invoice = True
+
+    vehicle_label = None
+    if order.vehicle:
+        bits = [order.vehicle.make, order.vehicle.model, order.vehicle.year and str(order.vehicle.year)]
+        vehicle_label = " ".join(str(b) for b in bits if b)
+
+    return PosLookupOut(
+        work_order_id=order.id,
+        job_card_number=order.job_card_number,
+        status=order.status,
+        customer_id=order.customer_id,
+        customer_name=order.customer.full_name if order.customer else "Customer",
+        customer_phone=order.customer.phone if order.customer else None,
+        vehicle_registration=order.vehicle.registration_number if order.vehicle else None,
+        vehicle_label=vehicle_label,
+        quotation_id=quotation_id,
+        quotation_number=quotation_number,
+        discount_amount=discount,
+        lines=lines,
+        open_invoice=open_invoice,
+        can_invoice=can_invoice,
+        message=message,
+    )
 
 
 def initiate_mpesa_stk(db: Session, invoice_id: int, payload: MpesaStkIn, *, actor: Optional[User]) -> PaymentOut:
