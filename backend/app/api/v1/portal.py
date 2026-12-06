@@ -8,9 +8,10 @@ from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.user import User
 from app.schemas.appointment import AppointmentListOut, AppointmentOut, AppointmentRequest
+from app.schemas.billing import InvoiceListOut, InvoiceOut, MpesaStkIn, PaymentOut
 from app.schemas.quotation import QuotationDecisionIn, QuotationListOut, QuotationOut
 from app.schemas.work_order import WorkOrderListOut, WorkOrderOut
-from app.services import appointment_service, quotation_service, work_order_service
+from app.services import appointment_service, billing_service, quotation_service, work_order_service
 
 router = APIRouter(prefix="/portal", tags=["Customer Portal"])
 
@@ -140,5 +141,39 @@ def portal_request_appointment(
     result = appointment_service.request_appointment(
         db, payload, customer=customer, actor=current_user
     )
+    db.commit()
+    return result
+
+
+@router.get("/invoices", response_model=InvoiceListOut)
+def portal_invoices(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> InvoiceListOut:
+    customer = _portal_customer(db, current_user)
+    return billing_service.list_invoices(db, page=1, page_size=50, customer_id=customer.id)
+
+
+@router.get("/invoices/{invoice_id}", response_model=InvoiceOut)
+def portal_invoice(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> InvoiceOut:
+    customer = _portal_customer(db, current_user)
+    billing_service.assert_customer_owns_invoice(db, invoice_id, customer)
+    return billing_service.get_invoice(db, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/payments/mpesa/stk", response_model=PaymentOut, status_code=201)
+def portal_mpesa_stk(
+    invoice_id: int,
+    payload: MpesaStkIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> PaymentOut:
+    customer = _portal_customer(db, current_user)
+    billing_service.assert_customer_owns_invoice(db, invoice_id, customer)
+    result = billing_service.initiate_mpesa_stk(db, invoice_id, payload, actor=current_user)
     db.commit()
     return result

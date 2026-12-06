@@ -47,6 +47,13 @@ async function onLogout() {
         >
           Appointments
         </RouterLink>
+        <RouterLink
+          class="rounded-full px-4 py-2 text-sm font-semibold"
+          :class="$route.name === 'portal-invoices' || $route.name === 'portal-invoice' ? 'bg-[#f7f3e8] text-black ring-1 ring-[#d4af37]/40' : 'text-black/60 hover:bg-[#faf7f0]'"
+          :to="{ name: 'portal-invoices' }"
+        >
+          Invoices
+        </RouterLink>
       </nav>
       <RouterView />
     </main>

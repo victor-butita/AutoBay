@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin, utcnow
 
 if TYPE_CHECKING:
+    from app.models.billing import Invoice
     from app.models.customer import Customer
     from app.models.inventory import PartReservation
     from app.models.quotation import Quotation
@@ -52,6 +53,10 @@ class WorkOrder(Base, TimestampMixin):
         order_by="Quotation.version.desc()",
     )
     part_reservations: Mapped[List["PartReservation"]] = relationship(
+        back_populates="work_order",
+        cascade="all, delete-orphan",
+    )
+    invoices: Mapped[List["Invoice"]] = relationship(
         back_populates="work_order",
         cascade="all, delete-orphan",
     )

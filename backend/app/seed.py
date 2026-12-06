@@ -37,6 +37,9 @@ PERMISSIONS = [
     ("inventory.issue", "Reserve and issue parts to job cards"),
     ("procurement.read", "View purchase orders and goods receipts"),
     ("procurement.manage", "Create purchase orders and receive goods"),
+    ("invoices.read", "View invoices and revenue reports"),
+    ("invoices.create", "Create invoices from jobs/quotations"),
+    ("payments.create", "Collect cash/bank/M-Pesa payments"),
     ("portal.self", "Access own customer portal data"),
 ]
 
@@ -46,6 +49,12 @@ INVENTORY_PERMS = [
     "inventory.issue",
     "procurement.read",
     "procurement.manage",
+]
+
+BILLING_PERMS = [
+    "invoices.read",
+    "invoices.create",
+    "payments.create",
 ]
 
 ROLE_PERMISSIONS = {
@@ -71,6 +80,7 @@ ROLE_PERMISSIONS = {
         "appointments.create",
         "appointments.update",
         *INVENTORY_PERMS,
+        *BILLING_PERMS,
     ],
     "service_advisor": [
         "customers.read",
@@ -92,6 +102,9 @@ ROLE_PERMISSIONS = {
         "inventory.read",
         "inventory.issue",
         "procurement.read",
+        "invoices.read",
+        "invoices.create",
+        "payments.create",
     ],
     "customer": ["portal.self", "vehicles.read"],
 }

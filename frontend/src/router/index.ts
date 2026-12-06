@@ -67,6 +67,11 @@ const router = createRouter({
           name: 'procurement',
           component: () => import('@/views/ProcurementView.vue'),
         },
+        {
+          path: 'billing',
+          name: 'billing',
+          component: () => import('@/views/BillingView.vue'),
+        },
       ],
     },
     {
@@ -93,6 +98,16 @@ const router = createRouter({
           path: 'appointments',
           name: 'portal-appointments',
           component: () => import('@/views/portal/PortalAppointmentsView.vue'),
+        },
+        {
+          path: 'invoices',
+          name: 'portal-invoices',
+          component: () => import('@/views/portal/PortalInvoicesView.vue'),
+        },
+        {
+          path: 'invoices/:id',
+          name: 'portal-invoice',
+          component: () => import('@/views/portal/PortalInvoiceView.vue'),
         },
       ],
     },

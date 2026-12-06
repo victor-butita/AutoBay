@@ -1,5 +1,6 @@
 from app.models.appointment import Appointment
 from app.models.audit import AuditLog
+from app.models.billing import Invoice, InvoiceItem, Payment, PaymentAttempt
 from app.models.customer import Customer
 from app.models.inventory import (
     GoodsReceipt,
@@ -23,8 +24,12 @@ __all__ = [
     "Customer",
     "GoodsReceipt",
     "GoodsReceiptItem",
+    "Invoice",
+    "InvoiceItem",
     "Part",
     "PartReservation",
+    "Payment",
+    "PaymentAttempt",
     "Permission",
     "PurchaseOrder",
     "PurchaseOrderItem",

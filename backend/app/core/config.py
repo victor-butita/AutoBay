@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     upload_dir: str = "./storage/uploads"
     max_upload_mb: int = 10
 
+    mpesa_environment: str = "sandbox"
+    mpesa_consumer_key: str = ""
+    mpesa_consumer_secret: str = ""
+    mpesa_business_short_code: str = ""
+    mpesa_passkey: str = ""
+    mpesa_callback_url: str = "http://localhost:8000/api/v1/payments/mpesa/callback"
+    mpesa_transaction_type: str = "CustomerPayBillOnline"
+
     @property
     def cors_origin_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
@@ -46,6 +54,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def mpesa_configured(self) -> bool:
+        return bool(self.mpesa_consumer_key and self.mpesa_consumer_secret and self.mpesa_passkey)
 
 
 @lru_cache

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import appointments, auth, customers, inventory, portal, quotations, users, vehicles, work_orders
+from app.api.v1 import appointments, auth, billing, customers, inventory, portal, quotations, users, vehicles, work_orders
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -11,4 +11,5 @@ api_router.include_router(work_orders.router)
 api_router.include_router(quotations.router)
 api_router.include_router(appointments.router)
 api_router.include_router(inventory.router)
+api_router.include_router(billing.router)
 api_router.include_router(portal.router)

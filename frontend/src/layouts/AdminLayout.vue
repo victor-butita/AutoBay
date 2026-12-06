@@ -15,6 +15,7 @@ const nav = [
   { name: 'Job cards', to: '/jobs', match: ['jobs', 'job-detail'] },
   { name: 'Inventory', to: '/inventory', match: ['inventory'] },
   { name: 'Procurement', to: '/procurement', match: ['procurement'] },
+  { name: 'Billing', to: '/billing', match: ['billing'] },
   { name: 'Customers', to: '/customers', match: ['customers', 'customer-detail'] },
   { name: 'Vehicles', to: '/vehicles', match: ['vehicles'] },
 ]
