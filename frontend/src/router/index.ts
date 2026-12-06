@@ -57,6 +57,16 @@ const router = createRouter({
           name: 'vehicles',
           component: () => import('@/views/VehiclesView.vue'),
         },
+        {
+          path: 'inventory',
+          name: 'inventory',
+          component: () => import('@/views/InventoryView.vue'),
+        },
+        {
+          path: 'procurement',
+          name: 'procurement',
+          component: () => import('@/views/ProcurementView.vue'),
+        },
       ],
     },
     {

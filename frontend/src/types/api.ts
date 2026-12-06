@@ -191,6 +191,81 @@ export interface PortalMe {
   phone: string
 }
 
+export interface Supplier {
+  id: number
+  name: string
+  contact_name?: string | null
+  phone?: string | null
+  email?: string | null
+  city?: string | null
+  notes?: string | null
+  reliability_score?: number | null
+  is_active: boolean
+}
+
+export interface Part {
+  id: number
+  sku: string
+  name: string
+  description?: string | null
+  brand?: string | null
+  category?: string | null
+  unit: string
+  buy_price: string | number
+  sell_price: string | number
+  qty_on_hand: string | number
+  qty_reserved: string | number
+  qty_available: string | number
+  min_level: string | number
+  preferred_supplier_id?: number | null
+  preferred_supplier_name?: string | null
+  is_active: boolean
+  is_low_stock: boolean
+}
+
+export interface PartReservation {
+  id: number
+  part_id: number
+  work_order_id: number
+  quantity: string | number
+  qty_issued: string | number
+  qty_outstanding: string | number
+  status: string
+  notes?: string | null
+  created_at: string
+  part_sku?: string | null
+  part_name?: string | null
+  job_card_number?: string | null
+}
+
+export interface PurchaseOrderItem {
+  id: number
+  part_id: number
+  description: string
+  quantity_ordered: string | number
+  quantity_received: string | number
+  unit_cost: string | number
+  line_total: string | number
+  part_sku?: string | null
+  part_name?: string | null
+}
+
+export interface PurchaseOrder {
+  id: number
+  po_number: string
+  supplier_id: number
+  status: string
+  currency: string
+  notes?: string | null
+  ordered_at?: string | null
+  expected_at?: string | null
+  subtotal: string | number
+  total: string | number
+  created_at: string
+  supplier_name?: string | null
+  items: PurchaseOrderItem[]
+}
+
 export interface ApiError {
   code?: string
   message?: string

@@ -4,17 +4,20 @@ import { useRoute } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import type { Quotation, WorkOrder } from '@/types/api'
+import type { Part, PartReservation, Quotation, WorkOrder } from '@/types/api'
 
 const route = useRoute()
 const job = ref<WorkOrder | null>(null)
 const quotations = ref<Quotation[]>([])
+const reservations = ref<PartReservation[]>([])
+const partsCatalog = ref<Part[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const saving = ref(false)
 const nextStatus = ref('')
 const reason = ref('')
 const showQuoteForm = ref(false)
+const reserveForm = reactive({ part_id: '' as string | number, quantity: '1' })
 
 const notes = reactive({
   inspection_summary: '',
@@ -56,12 +59,17 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const [{ data: jobData }, { data: quoteData }] = await Promise.all([
+    const [{ data: jobData }, { data: quoteData }, { data: partsData }, { data: catalogData }] = await Promise.all([
       http.get<WorkOrder>(`/work-orders/${route.params.id}`),
       http.get<{ items: Quotation[] }>(`/work-orders/${route.params.id}/quotations`),
+      http.get<{ items: PartReservation[] }>(`/work-orders/${route.params.id}/parts`),
+      http.get<{ items: Part[] }>('/parts', { params: { page_size: 100 } }),
     ])
     job.value = jobData
     quotations.value = quoteData.items
+    reservations.value = partsData.items
+    partsCatalog.value = catalogData.items
+    if (partsCatalog.value.length && !reserveForm.part_id) reserveForm.part_id = partsCatalog.value[0].id
     notes.inspection_summary = jobData.inspection_summary || ''
     notes.diagnosis_notes = jobData.diagnosis_notes || ''
     notes.internal_notes = jobData.internal_notes || ''
@@ -168,6 +176,50 @@ async function decideQuotation(id: number, decision: 'APPROVED' | 'REJECTED') {
     await load()
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to record decision')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function reservePart() {
+  if (!job.value) return
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/work-orders/${job.value.id}/parts/reserve`, {
+      part_id: Number(reserveForm.part_id),
+      quantity: Number(reserveForm.quantity || 1),
+    })
+    reserveForm.quantity = '1'
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to reserve part')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function issueReservation(id: number) {
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/part-reservations/${id}/issue`, {})
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to issue part')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function releaseReservation(id: number) {
+  saving.value = true
+  error.value = null
+  try {
+    await http.post(`/part-reservations/${id}/release`)
+    await load()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to release reservation')
   } finally {
     saving.value = false
   }
@@ -292,6 +344,54 @@ onMounted(() => void load())
                 </div>
               </article>
               <p v-if="!quotations.length" class="py-6 text-center text-sm text-black/45">No quotations yet.</p>
+            </div>
+          </article>
+
+          <article class="ab-panel p-5">
+            <h2 class="font-display text-xl font-bold text-black">Parts for this job</h2>
+            <p class="text-sm text-black/50">Reserve from stock, then issue to the bay.</p>
+            <form class="mt-4 grid gap-2 sm:grid-cols-[1fr_100px_auto]" @submit.prevent="reservePart">
+              <select v-model="reserveForm.part_id" class="ab-input" required>
+                <option v-for="part in partsCatalog" :key="part.id" :value="part.id">
+                  {{ part.sku }} — {{ part.name }} (avail {{ part.qty_available }})
+                </option>
+              </select>
+              <input v-model="reserveForm.quantity" class="ab-input" type="number" min="0.01" step="0.01" required />
+              <button class="ab-btn ab-btn-primary" type="submit" :disabled="saving">Reserve</button>
+            </form>
+            <div class="mt-4 space-y-2">
+              <div
+                v-for="row in reservations"
+                :key="row.id"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e8dfc4] px-3 py-3"
+              >
+                <div>
+                  <p class="font-semibold text-black">{{ row.part_sku }} · {{ row.part_name }}</p>
+                  <p class="text-sm text-black/50">Reserved {{ row.quantity }} · issued {{ row.qty_issued }}</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <StatusBadge :status="row.status" />
+                  <button
+                    v-if="row.status === 'RESERVED' || row.status === 'PARTIAL'"
+                    class="ab-btn ab-btn-primary !px-3 !py-1.5"
+                    type="button"
+                    :disabled="saving"
+                    @click="issueReservation(row.id)"
+                  >
+                    Issue
+                  </button>
+                  <button
+                    v-if="row.status === 'RESERVED' || row.status === 'PARTIAL'"
+                    class="ab-btn ab-btn-ghost !px-3 !py-1.5"
+                    type="button"
+                    :disabled="saving"
+                    @click="releaseReservation(row.id)"
+                  >
+                    Release
+                  </button>
+                </div>
+              </div>
+              <p v-if="!reservations.length" class="py-4 text-center text-sm text-black/45">No parts reserved yet.</p>
             </div>
           </article>
 

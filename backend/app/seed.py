@@ -1,10 +1,13 @@
 """Seed roles, permissions and default accounts."""
 
+from decimal import Decimal
+
 from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.customer import Customer
+from app.models.inventory import Part, Supplier
 from app.models.role import Permission, Role
 from app.models.user import User
 
@@ -29,7 +32,20 @@ PERMISSIONS = [
     ("appointments.read", "View appointments"),
     ("appointments.create", "Create appointments"),
     ("appointments.update", "Update appointments"),
+    ("inventory.read", "View parts, stock and suppliers"),
+    ("inventory.manage", "Manage parts catalogue, stock adjustments and suppliers"),
+    ("inventory.issue", "Reserve and issue parts to job cards"),
+    ("procurement.read", "View purchase orders and goods receipts"),
+    ("procurement.manage", "Create purchase orders and receive goods"),
     ("portal.self", "Access own customer portal data"),
+]
+
+INVENTORY_PERMS = [
+    "inventory.read",
+    "inventory.manage",
+    "inventory.issue",
+    "procurement.read",
+    "procurement.manage",
 ]
 
 ROLE_PERMISSIONS = {
@@ -54,6 +70,7 @@ ROLE_PERMISSIONS = {
         "appointments.read",
         "appointments.create",
         "appointments.update",
+        *INVENTORY_PERMS,
     ],
     "service_advisor": [
         "customers.read",
@@ -72,6 +89,9 @@ ROLE_PERMISSIONS = {
         "appointments.read",
         "appointments.create",
         "appointments.update",
+        "inventory.read",
+        "inventory.issue",
+        "procurement.read",
     ],
     "customer": ["portal.self", "vehicles.read"],
 }
@@ -168,6 +188,44 @@ def seed_reference_data() -> None:
                     segment="retail",
                 )
                 db.add(customer)
+
+        supplier = db.scalar(select(Supplier).where(Supplier.name == "Nakuru Autospares"))
+        if not supplier:
+            supplier = Supplier(
+                name="Nakuru Autospares",
+                contact_name="Peter Kariuki",
+                phone="+254711000111",
+                email="sales@nakuruautospares.example",
+                city="Nakuru",
+                reliability_score=4,
+            )
+            db.add(supplier)
+            db.flush()
+
+        sample_parts = [
+            ("BRK-PAD-F", "Front brake pad set", "Brakes", "Bosch", Decimal("4200"), Decimal("6200"), Decimal("12"), Decimal("4")),
+            ("OIL-5W30-4L", "Engine oil 5W-30 4L", "Service", "Total", Decimal("2800"), Decimal("3800"), Decimal("24"), Decimal("6")),
+            ("FIL-OIL-01", "Oil filter", "Service", "Mann", Decimal("450"), Decimal("850"), Decimal("30"), Decimal("8")),
+            ("BAT-12V-70", "Battery 12V 70Ah", "Electrical", "Chloride", Decimal("9800"), Decimal("13500"), Decimal("4"), Decimal("2")),
+        ]
+        for sku, name, category, brand, buy, sell, qty, min_level in sample_parts:
+            part = db.scalar(select(Part).where(Part.sku == sku))
+            if not part:
+                db.add(
+                    Part(
+                        sku=sku,
+                        name=name,
+                        category=category,
+                        brand=brand,
+                        buy_price=buy,
+                        sell_price=sell,
+                        qty_on_hand=qty,
+                        qty_reserved=Decimal("0.00"),
+                        min_level=min_level,
+                        preferred_supplier_id=supplier.id,
+                        unit="pcs",
+                    )
+                )
 
         db.commit()
     finally:

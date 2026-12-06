@@ -6,7 +6,7 @@ AutoBay digitises automotive service operations for garage staff and vehicle own
 
 ## Status
 
-**Phase 1–3 runnable locally**
+**Phase 1–4 runnable locally**
 
 Completed:
 
@@ -17,11 +17,13 @@ Completed:
 - Versioned quotations with staff send + customer digital approve/reject
 - Customer portal (jobs, quotations, appointment requests)
 - Console email notifier when quotations are sent
+- Parts catalogue, stock ledger, suppliers, PO → GRN receiving
+- Reserve and issue parts against job cards
 - Bright gold / near-gold Vue admin + portal UI
-- Seeded owner, advisor and customer accounts
+- Seeded owner, advisor, customer accounts and sample stock
 - Host Africa deployment notes
 
-Still pending: inventory/procurement (Phase 4), POS/M-Pesa (Phase 5), analytics (Phase 6), production hardening (Phase 7).
+Still pending: POS/M-Pesa (Phase 5), analytics (Phase 6), production hardening (Phase 7).
 
 ## Stack
 
