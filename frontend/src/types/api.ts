@@ -275,6 +275,21 @@ export interface PartReservation {
   job_card_number?: string | null
 }
 
+export interface StockMovement {
+  id: number
+  part_id: number
+  movement_type: string
+  quantity: string | number
+  unit_cost?: string | number | null
+  reference_type?: string | null
+  reference_id?: string | null
+  notes?: string | null
+  created_by_id?: number | null
+  created_at: string
+  part_sku?: string | null
+  part_name?: string | null
+}
+
 export interface PurchaseOrderItem {
   id: number
   part_id: number

@@ -265,10 +265,11 @@ def release_job_part(
 def list_purchase_orders(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
+    status: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("procurement.read")),
 ) -> PurchaseOrderListOut:
-    return inventory_service.list_purchase_orders(db, page=page, page_size=page_size)
+    return inventory_service.list_purchase_orders(db, page=page, page_size=page_size, status=status)
 
 
 @router.post("/purchase-orders", response_model=PurchaseOrderOut, status_code=201)
@@ -289,6 +290,17 @@ def get_purchase_order(
     _: User = Depends(require_permissions("procurement.read")),
 ) -> PurchaseOrderOut:
     return inventory_service._po_out(inventory_service.get_purchase_order(db, po_id))
+
+
+@router.post("/purchase-orders/{po_id}/cancel", response_model=PurchaseOrderOut)
+def cancel_purchase_order(
+    po_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("procurement.manage")),
+) -> PurchaseOrderOut:
+    result = inventory_service.cancel_purchase_order(db, po_id, actor=current_user)
+    db.commit()
+    return result
 
 
 @router.post("/purchase-orders/{po_id}/receive", response_model=GoodsReceiptOut, status_code=201)

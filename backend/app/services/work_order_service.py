@@ -566,8 +566,6 @@ def delete_work_order(db: Session, work_order_id: int, *, actor: Optional[User] 
     order = get_work_order(db, work_order_id)
     if order.invoices:
         raise ConflictError("Cannot delete a job with invoices. Archive it instead.")
-    if not order.is_archived and order.status not in {"CANCELLED", "REJECTED"}:
-        raise ConflictError("Archive the job (or cancel it) before deleting.")
     write_audit(
         db,
         action="work_order.delete",

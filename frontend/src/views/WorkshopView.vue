@@ -3,14 +3,17 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useConfirm } from '@/composables/useConfirm'
 import type { WorkOrder, WorkshopBoardResponse } from '@/types/api'
 
 type StaffOption = { id: number; full_name: string }
 
 const router = useRouter()
+const { confirm } = useConfirm()
 const columns = ref<Record<string, WorkOrder[]>>({})
 const staff = ref<StaffOption[]>([])
 const loading = ref(true)
+const actionBusyId = ref<number | null>(null)
 const error = ref<string | null>(null)
 
 const advisorId = ref<string>('')
@@ -73,6 +76,10 @@ function formatReceived(iso: string) {
   }
 }
 
+function openJob(job: WorkOrder) {
+  void router.push({ name: 'job-detail', params: { id: job.id } })
+}
+
 async function loadStaff() {
   try {
     const { data } = await http.get<StaffOption[]>('/users/staff')
@@ -107,6 +114,49 @@ function clearFilters() {
   dateFrom.value = ''
   dateTo.value = ''
   unassignedOnly.value = false
+}
+
+async function archiveJob(job: WorkOrder, event: Event) {
+  event.stopPropagation()
+  const ok = await confirm({
+    title: `Archive ${job.job_card_number}?`,
+    message: 'It will leave the bay board. You can restore it later from Job cards → Archived.',
+    confirmLabel: 'Archive job',
+    tone: 'warning',
+  })
+  if (!ok) return
+  actionBusyId.value = job.id
+  error.value = null
+  try {
+    await http.post('/work-orders/bulk-archive', { ids: [job.id] })
+    await loadBoard()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to archive job')
+  } finally {
+    actionBusyId.value = null
+  }
+}
+
+async function deleteJob(job: WorkOrder, event: Event) {
+  event.stopPropagation()
+  const ok = await confirm({
+    title: `Delete ${job.job_card_number}?`,
+    message: 'This permanently removes the job card. Jobs with invoices cannot be deleted — archive those instead.',
+    detail: `${job.vehicle_registration || ''} · ${job.customer_name || ''}`.trim(),
+    confirmLabel: 'Delete permanently',
+    tone: 'danger',
+  })
+  if (!ok) return
+  actionBusyId.value = job.id
+  error.value = null
+  try {
+    await http.delete(`/work-orders/${job.id}`)
+    await loadBoard()
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to delete job')
+  } finally {
+    actionBusyId.value = null
+  }
 }
 
 watch([advisorId, dateFrom, dateTo, unassignedOnly], () => {
@@ -193,41 +243,74 @@ onMounted(async () => {
           </div>
 
           <div class="space-y-3 p-3">
-            <button
+            <article
               v-for="job in jobsFor(col.statuses)"
               :key="job.id"
               class="w-full rounded-2xl border px-3 py-3 text-left text-black transition hover:-translate-y-0.5"
-              :class="col.card"
-              type="button"
-              @click="router.push({ name: 'job-detail', params: { id: job.id } })"
+              :class="[col.card, actionBusyId === job.id ? 'opacity-60' : '']"
             >
-              <div class="flex items-start justify-between gap-2">
-                <p class="font-semibold">{{ job.job_card_number }}</p>
-                <span class="text-[0.65rem] font-bold uppercase tracking-wide text-black/50">{{ job.priority }}</span>
-              </div>
-              <p class="mt-1 font-display text-lg font-semibold tracking-wide">{{ job.vehicle_registration }}</p>
-              <p class="mt-1 text-sm text-black/55">{{ job.vehicle_label }}</p>
-              <p class="mt-2 line-clamp-2 text-sm text-black/60">{{ job.reported_issue }}</p>
-              <div v-if="job.tracking" class="mt-3">
-                <div class="flex items-center justify-between gap-2 text-[11px]">
-                  <span class="font-semibold text-[#8a6d1d]">{{ job.tracking.current_stage_label }}</span>
-                  <span class="font-semibold text-black/45">{{ job.tracking.percent_complete }}%</span>
+              <button class="w-full text-left" type="button" @click="openJob(job)">
+                <div class="flex items-start justify-between gap-2">
+                  <p class="font-semibold">{{ job.job_card_number }}</p>
+                  <span class="text-[0.65rem] font-bold uppercase tracking-wide text-black/50">{{ job.priority }}</span>
                 </div>
-                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f0e8d4]">
-                  <div
-                    class="h-full rounded-full bg-[#d4af37]"
-                    :style="{ width: `${job.tracking.percent_complete}%` }"
-                  />
+                <p class="mt-1 font-display text-lg font-semibold tracking-wide">{{ job.vehicle_registration }}</p>
+                <p class="mt-1 text-sm text-black/55">{{ job.vehicle_label }}</p>
+                <p class="mt-2 line-clamp-2 text-sm text-black/60">{{ job.reported_issue }}</p>
+                <div v-if="job.tracking" class="mt-3">
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-semibold text-[#8a6d1d]">{{ job.tracking.current_stage_label }}</span>
+                    <span class="font-semibold text-black/45">{{ job.tracking.percent_complete }}%</span>
+                  </div>
+                  <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f0e8d4]">
+                    <div
+                      class="h-full rounded-full bg-[#d4af37]"
+                      :style="{ width: `${job.tracking.percent_complete}%` }"
+                    />
+                  </div>
                 </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-black/45">
+                  <span>{{ job.customer_name }}</span>
+                  <span>{{ formatReceived(job.received_at) }}</span>
+                </div>
+                <p class="mt-1 text-xs font-semibold text-black/55">
+                  {{ job.advisor_name || 'Unassigned' }}
+                </p>
+              </button>
+
+              <div
+                class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#efe6cf] pt-3"
+                @click.stop
+              >
+                <button
+                  class="rounded-full bg-[#d4af37] px-3 py-1.5 text-[0.7rem] font-bold text-black hover:brightness-105 disabled:opacity-50"
+                  type="button"
+                  :disabled="actionBusyId === job.id"
+                  :aria-label="`Edit ${job.job_card_number}`"
+                  @click="openJob(job)"
+                >
+                  Edit
+                </button>
+                <button
+                  class="rounded-full border border-[#e8dfc4] bg-[#faf7ef] px-3 py-1.5 text-[0.7rem] font-bold text-black/75 hover:border-[#d4af37] disabled:opacity-50"
+                  type="button"
+                  :disabled="actionBusyId === job.id"
+                  :aria-label="`Archive ${job.job_card_number}`"
+                  @click="archiveJob(job, $event)"
+                >
+                  Archive
+                </button>
+                <button
+                  class="rounded-full bg-rose-700 px-3 py-1.5 text-[0.7rem] font-bold text-white hover:bg-rose-800 disabled:opacity-50"
+                  type="button"
+                  :disabled="actionBusyId === job.id"
+                  :aria-label="`Delete ${job.job_card_number}`"
+                  @click="deleteJob(job, $event)"
+                >
+                  Delete
+                </button>
               </div>
-              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-black/45">
-                <span>{{ job.customer_name }}</span>
-                <span>{{ formatReceived(job.received_at) }}</span>
-              </div>
-              <p class="mt-1 text-xs font-semibold text-black/55">
-                {{ job.advisor_name || 'Unassigned' }}
-              </p>
-            </button>
+            </article>
 
             <p
               v-if="!jobsFor(col.statuses).length"

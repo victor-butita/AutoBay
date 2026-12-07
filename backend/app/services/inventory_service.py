@@ -233,14 +233,14 @@ def list_parts(
         filt = or_(Part.sku.ilike(term), Part.name.ilike(term), Part.brand.ilike(term), Part.category.ilike(term))
         stmt = stmt.where(filt)
         count_stmt = count_stmt.where(filt)
+    if low_stock_only:
+        low_filt = (Part.qty_on_hand - Part.qty_reserved) <= Part.min_level
+        stmt = stmt.where(low_filt)
+        count_stmt = count_stmt.where(low_filt)
     stmt, count_stmt = apply_is_active_visibility(stmt, count_stmt, Part.is_active, visibility)  # type: ignore[arg-type]
     total = db.scalar(count_stmt) or 0
     rows = db.scalars(stmt.order_by(Part.name).offset((page - 1) * page_size).limit(page_size)).all()
-    items = [_part_out(r) for r in rows]
-    if low_stock_only:
-        items = [i for i in items if i.is_low_stock]
-        total = len(items)
-    return PartListOut(items=items, total=total)
+    return PartListOut(items=[_part_out(r) for r in rows], total=total)
 
 
 def get_part(db: Session, part_id: int) -> Part:
@@ -501,19 +501,46 @@ def release_reservation(db: Session, reservation_id: int, *, actor: User) -> Res
 # --- Purchase orders / GRN ---
 
 
-def list_purchase_orders(db: Session, *, page: int = 1, page_size: int = 50) -> PurchaseOrderListOut:
-    total = db.scalar(select(func.count(PurchaseOrder.id))) or 0
+def list_purchase_orders(
+    db: Session,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+    status: Optional[str] = None,
+) -> PurchaseOrderListOut:
+    stmt = select(PurchaseOrder).options(
+        selectinload(PurchaseOrder.supplier),
+        selectinload(PurchaseOrder.items).selectinload(PurchaseOrderItem.part),
+    )
+    count_stmt = select(func.count(PurchaseOrder.id))
+    if status:
+        status_key = status.strip().upper()
+        stmt = stmt.where(PurchaseOrder.status == status_key)
+        count_stmt = count_stmt.where(PurchaseOrder.status == status_key)
+    total = db.scalar(count_stmt) or 0
     rows = db.scalars(
-        select(PurchaseOrder)
-        .options(
-            selectinload(PurchaseOrder.supplier),
-            selectinload(PurchaseOrder.items).selectinload(PurchaseOrderItem.part),
-        )
-        .order_by(PurchaseOrder.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+        stmt.order_by(PurchaseOrder.id.desc()).offset((page - 1) * page_size).limit(page_size)
     ).all()
     return PurchaseOrderListOut(items=[_po_out(r) for r in rows], total=total)
+
+
+def cancel_purchase_order(db: Session, po_id: int, *, actor: User) -> PurchaseOrderOut:
+    po = get_purchase_order(db, po_id)
+    if po.status in {"RECEIVED", "CANCELLED", "CLOSED"}:
+        raise ConflictError("Only open purchase orders can be cancelled")
+    if any(_qty(i.quantity_received) > 0 for i in po.items):
+        raise ConflictError("Cannot cancel a PO that already has receipts — receive remaining or leave as PARTIAL")
+    po.status = "CANCELLED"
+    write_audit(
+        db,
+        action="po.cancelled",
+        actor_user_id=actor.id,
+        entity_type="purchase_order",
+        entity_id=str(po.id),
+        summary=po.po_number,
+    )
+    db.flush()
+    return _po_out(get_purchase_order(db, po.id))
 
 
 def get_purchase_order(db: Session, po_id: int) -> PurchaseOrder:

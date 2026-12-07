@@ -5,6 +5,7 @@ import { getErrorMessage, http } from '@/api/http'
 import PageHero from '@/components/ui/PageHero.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useAuthStore } from '@/stores/auth'
+import { downloadTextPdf } from '@/utils/downloadPdf'
 
 interface DayPoint {
   date: string
@@ -256,27 +257,51 @@ async function downloadCsv(path: string, filename: string) {
   }
 }
 
-function printReport(title: string) {
-  const node = document.getElementById('analytics-print')
-  if (!node) return
-  const win = window.open('', '_blank', 'noopener,noreferrer,width=960,height=720')
-  if (!win) return
-  win.document.write(`<!doctype html><html><head><title>${title}</title>
-    <style>
-      body{font-family:Manrope,system-ui,sans-serif;padding:24px;color:#111}
-      h1{font-size:22px;margin:0 0 8px}
-      table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}
-      th,td{border-bottom:1px solid #e8dfc4;padding:8px;text-align:left}
-      th{color:#666;font-size:10px;text-transform:uppercase}
-      .muted{color:#666;font-size:12px}
-    </style></head><body>
-    <h1>${title}</h1>
-    <p class="muted">Generated ${new Date().toLocaleString()} · ${startDate.value} → ${endDate.value}</p>
-    ${node.innerHTML}
-    </body></html>`)
-  win.document.close()
-  win.focus()
-  win.print()
+function downloadPdfReport(title: string) {
+  const b = bundle.value
+  if (!b) return
+  const lines: string[] = [
+    `Generated ${new Date().toLocaleString()}`,
+    `Period ${startDate.value} → ${endDate.value}`,
+    '',
+    'Snapshot',
+    `  Active jobs: ${b.weekly.active_jobs}`,
+    `  Overdue jobs: ${b.weekly.overdue_jobs}`,
+    `  Jobs opened (period): ${b.weekly.jobs_opened_period}`,
+    `  Jobs collected (period): ${b.weekly.jobs_collected_period}`,
+    '',
+    'Operations',
+    `  WIP: ${b.operations.wip_job_count}`,
+    `  Awaiting approval: ${b.operations.awaiting_approval}`,
+    `  Awaiting parts: ${b.operations.awaiting_parts}`,
+    `  Ready for collection: ${b.operations.ready_for_collection}`,
+    ...b.operations.jobs_by_status.map((row) => `  ${row.label}: ${row.count}`),
+    '',
+    'Financial (KES)',
+    `  Invoiced: ${moneyExact(b.financial.invoiced_total)}`,
+    `  Collected: ${moneyExact(b.financial.collected_total)}`,
+    `  Outstanding: ${moneyExact(b.financial.outstanding_total)}`,
+    `  Labour: ${moneyExact(b.financial.labour_invoiced)}`,
+    `  Parts: ${moneyExact(b.financial.parts_invoiced)}`,
+    `  Other: ${moneyExact(b.financial.other_invoiced)}`,
+    `  Paid invoices: ${b.financial.paid_invoice_count}`,
+    `  Open invoices: ${b.financial.open_invoice_count}`,
+    '',
+    'Payments by method',
+    ...(b.payments_by_method.length
+      ? b.payments_by_method.map((m) => `  ${m.label}: ${moneyExact(m.amount)}`)
+      : ['  (none)']),
+    '',
+    'Staff',
+    ...(b.staff.length
+      ? b.staff.map(
+          (s) =>
+            `  ${s.full_name}: ${s.jobs_advised} advised · ${s.jobs_collected} collected · payments ${moneyExact(s.payments_received_amount)}`,
+        )
+      : ['  (none)']),
+  ]
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  downloadTextPdf(`autobay-${slug}-${startDate.value}-${endDate.value}.pdf`, title, lines)
 }
 
 async function loadAnalytics() {
@@ -542,7 +567,7 @@ onMounted(() => {
           </article>
           <article class="ab-panel p-5">
             <h2 class="font-display text-lg font-semibold">Export reports</h2>
-            <p class="mt-1 text-sm text-black/50">Excel-ready CSV · print as PDF</p>
+            <p class="mt-1 text-sm text-black/50">Excel-ready CSV · PDF download</p>
             <div class="mt-4 grid gap-2">
               <button class="ab-btn ab-btn-primary w-full !rounded-xl" type="button" @click="downloadCsv('/analytics/export/finance.csv', `autobay-finance-${startDate}-${endDate}.csv`)">
                 Download finance Excel/CSV
@@ -550,8 +575,8 @@ onMounted(() => {
               <button class="ab-btn ab-btn-ghost w-full !rounded-xl" type="button" @click="downloadCsv('/analytics/export/staff.csv', `autobay-staff-${startDate}-${endDate}.csv`)">
                 Download staff Excel/CSV
               </button>
-              <button class="ab-btn ab-btn-ghost w-full !rounded-xl" type="button" @click="printReport('AutoBay business report')">
-                Print / save PDF
+              <button class="ab-btn ab-btn-ghost w-full !rounded-xl" type="button" @click="downloadPdfReport('AutoBay business report')">
+                Download PDF
               </button>
             </div>
           </article>
@@ -567,8 +592,8 @@ onMounted(() => {
           <button class="ab-btn ab-btn-primary !rounded-xl" type="button" @click="downloadCsv('/analytics/export/finance.csv', `autobay-finance-${startDate}-${endDate}.csv`)">
             Excel / CSV
           </button>
-          <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="printReport('AutoBay finance report')">
-            Print PDF
+          <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="downloadPdfReport('AutoBay finance report')">
+            Download PDF
           </button>
         </div>
 
@@ -700,8 +725,8 @@ onMounted(() => {
           <button class="ab-btn ab-btn-primary !rounded-xl" type="button" @click="downloadCsv('/analytics/export/staff.csv', `autobay-staff-${startDate}-${endDate}.csv`)">
             Excel / CSV
           </button>
-          <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="printReport('AutoBay staff report')">
-            Print PDF
+          <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="downloadPdfReport('AutoBay staff report')">
+            Download PDF
           </button>
         </div>
 
