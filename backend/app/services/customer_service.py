@@ -38,7 +38,10 @@ def list_customers(
     page_size: int = 20,
     search: Optional[str] = None,
     active_only: bool = False,
+    visibility: str = "active",
 ) -> Tuple[list[CustomerOut], int]:
+    from app.services.lifecycle import apply_is_active_visibility
+
     stmt = select(Customer).options(selectinload(Customer.vehicles))
     count_stmt = select(func.count(Customer.id))
 
@@ -53,9 +56,9 @@ def list_customers(
         stmt = stmt.where(filters)
         count_stmt = count_stmt.where(filters)
 
-    if active_only:
-        stmt = stmt.where(Customer.is_active.is_(True))
-        count_stmt = count_stmt.where(Customer.is_active.is_(True))
+    # Back-compat: active_only=True forces active even if visibility=all
+    vis = "active" if active_only else visibility
+    stmt, count_stmt = apply_is_active_visibility(stmt, count_stmt, Customer.is_active, vis)  # type: ignore[arg-type]
 
     total = db.scalar(count_stmt) or 0
     rows = db.scalars(
@@ -163,4 +166,55 @@ def get_customer_vehicles(db: Session, customer_id: int) -> list[Vehicle]:
             .where(Vehicle.customer_id == customer_id)
             .order_by(Vehicle.created_at.desc())
         ).all()
+    )
+
+
+def archive_customers(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None, active: bool = False):
+    from app.services.lifecycle import bulk_set_active
+
+    return bulk_set_active(
+        db,
+        model=Customer,
+        ids=ids,
+        active=active,
+        actor_user_id=actor_user_id,
+        entity_type="customer",
+    )
+
+
+def delete_customer(db: Session, customer_id: int, *, actor_user_id: Optional[int] = None) -> None:
+    from app.models.work_order import WorkOrder
+    from app.services.lifecycle import count_related
+
+    customer = get_customer(db, customer_id)
+    wo_count = count_related(db, WorkOrder, WorkOrder.customer_id, customer_id)
+    if wo_count:
+        raise ConflictError(f"Cannot delete customer with {wo_count} job card(s). Archive instead.")
+    vehicle_ids = [v.id for v in customer.vehicles or []]
+    for vid in vehicle_ids:
+        db.delete(db.get(Vehicle, vid))
+    write_audit(
+        db,
+        action="customer.delete",
+        actor_user_id=actor_user_id,
+        entity_type="customer",
+        entity_id=str(customer_id),
+        summary=f"Deleted customer {customer.full_name}",
+    )
+    db.delete(customer)
+    db.flush()
+
+
+def delete_customers(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_customer(session, entity_id, actor_user_id=None)
+
+    return bulk_delete(
+        db,
+        ids=ids,
+        actor_user_id=actor_user_id,
+        entity_type="customer",
+        delete_one=_one,
     )

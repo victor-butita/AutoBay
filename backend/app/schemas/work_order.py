@@ -71,6 +71,7 @@ class WorkOrderOut(ORMModel):
     vehicle_id: int
     advisor_id: Optional[int] = None
     status: str
+    is_archived: bool = False
     priority: str
     service_category: Optional[str] = None
     reported_issue: str

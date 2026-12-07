@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, utcnow
@@ -24,6 +24,7 @@ class WorkOrder(Base, TimestampMixin):
     vehicle_id: Mapped[int] = mapped_column(ForeignKey("vehicles.id"), nullable=False, index=True)
     advisor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="RECEIVED", index=True)
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     priority: Mapped[str] = mapped_column(String(20), nullable=False, default="NORMAL")
     service_category: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     reported_issue: Mapped[str] = mapped_column(Text, nullable=False)

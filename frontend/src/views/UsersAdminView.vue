@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import ListLifecycleBar from '@/components/ui/ListLifecycleBar.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { useConfirm } from '@/composables/useConfirm'
+import { useLifecycleActions } from '@/composables/useLifecycleActions'
+import { useListSelection } from '@/composables/useListSelection'
 import { useAuthStore } from '@/stores/auth'
 
 interface AdminUser {
@@ -32,6 +36,7 @@ interface RoleRow {
 }
 
 const auth = useAuthStore()
+const { confirm } = useConfirm()
 const tab = ref<'users' | 'roles'>('users')
 const users = ref<AdminUser[]>([])
 const roles = ref<RoleRow[]>([])
@@ -46,6 +51,25 @@ const showCreate = ref(false)
 const resetFor = ref<AdminUser | null>(null)
 const editMatrixRole = ref<RoleRow | null>(null)
 const matrixDraft = ref<string[]>([])
+
+const { selected, selectedCount, allSelected, isSelected, toggle, toggleAll, clear } = useListSelection(users)
+const {
+  visibility,
+  busy,
+  archiveSelected,
+  unarchiveSelected,
+  deleteSelected,
+} = useLifecycleActions({
+  resourceLabel: 'user',
+  archivePath: '/users/bulk-archive',
+  unarchivePath: '/users/bulk-unarchive',
+  deletePath: '/users/bulk-delete',
+  onDone: async () => {
+    clear()
+    await loadUsers()
+  },
+  errorRef: error,
+})
 
 const createForm = reactive({
   full_name: '',
@@ -63,7 +87,12 @@ const canManageRoles = computed(() => auth.hasPermission('roles.manage'))
 
 async function loadUsers() {
   const { data } = await http.get<{ items: AdminUser[] }>('/users', {
-    params: { page: 1, page_size: 100, search: search.value || undefined },
+    params: {
+      page: 1,
+      page_size: 100,
+      search: search.value || undefined,
+      visibility: visibility.value,
+    },
   })
   users.value = data.items
 }
@@ -134,9 +163,19 @@ async function createUser() {
 }
 
 async function toggleActive(user: AdminUser) {
+  const nextActive = !user.is_active
+  const ok = await confirm({
+    title: nextActive ? `Restore ${user.full_name}?` : `Archive ${user.full_name}?`,
+    message: nextActive
+      ? 'This user will be able to sign in again.'
+      : 'Archived users cannot sign in. You can restore them later.',
+    confirmLabel: nextActive ? 'Restore user' : 'Archive user',
+    tone: nextActive ? 'default' : 'warning',
+  })
+  if (!ok) return
   error.value = null
   try {
-    await http.patch(`/users/${user.id}`, { is_active: !user.is_active })
+    await http.patch(`/users/${user.id}`, { is_active: nextActive })
     await loadUsers()
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update user')
@@ -192,6 +231,8 @@ async function saveMatrix() {
   }
 }
 
+watch(visibility, () => void loadUsers())
+
 onMounted(() => void load())
 </script>
 
@@ -231,17 +272,27 @@ onMounted(() => void load())
     <p v-if="loading" class="text-sm text-black/50">Loading…</p>
 
     <template v-else-if="tab === 'users'">
-      <div class="flex flex-wrap gap-2">
-        <input
-          v-model="search"
-          class="ab-input max-w-xs"
-          placeholder="Search name, email, phone"
-          @keyup.enter="loadUsers"
+      <div class="space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <input
+            v-model="search"
+            class="ab-input max-w-xs"
+            placeholder="Search name, email, phone"
+            @keyup.enter="loadUsers"
+          />
+          <button class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="loadUsers">Search</button>
+          <button class="ab-btn ab-btn-primary !rounded-2xl" type="button" @click="showCreate = !showCreate">
+            {{ showCreate ? 'Close' : 'Add user' }}
+          </button>
+        </div>
+        <ListLifecycleBar
+          v-model:visibility="visibility"
+          :selected-count="selectedCount"
+          :archiving="busy"
+          @archive="archiveSelected(selected)"
+          @unarchive="unarchiveSelected(selected)"
+          @remove="deleteSelected(selected)"
         />
-        <button class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="loadUsers">Search</button>
-        <button class="ab-btn ab-btn-primary !rounded-2xl" type="button" @click="showCreate = !showCreate">
-          {{ showCreate ? 'Close' : 'Add user' }}
-        </button>
       </div>
 
       <form
@@ -297,6 +348,9 @@ onMounted(() => void load())
         <table class="w-full text-left text-sm">
           <thead class="border-b border-[#efe6cf] bg-[#faf7f0] text-xs uppercase tracking-wide text-black/45">
             <tr>
+              <th class="w-10 px-4 py-3">
+                <input type="checkbox" :checked="allSelected" @change="toggleAll()" />
+              </th>
               <th class="px-4 py-3 font-semibold">Person</th>
               <th class="px-4 py-3 font-semibold">Roles</th>
               <th class="px-4 py-3 font-semibold">Status</th>
@@ -305,6 +359,9 @@ onMounted(() => void load())
           </thead>
           <tbody class="divide-y divide-[#efe6cf]">
             <tr v-for="user in users" :key="user.id">
+              <td class="px-4 py-3">
+                <input type="checkbox" :checked="isSelected(user.id)" @change="toggle(user.id)" />
+              </td>
               <td class="px-4 py-3">
                 <p class="font-semibold">{{ user.full_name }}</p>
                 <p class="text-xs text-black/45">{{ user.email }}</p>

@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
 import type { WorkOrder, WorkshopBoardResponse } from '@/types/api'
 
+type StaffOption = { id: number; full_name: string }
+
 const router = useRouter()
 const columns = ref<Record<string, WorkOrder[]>>({})
+const staff = ref<StaffOption[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+
+const advisorId = ref<string>('')
+const dateFrom = ref('')
+const dateTo = ref('')
+const unassignedOnly = ref(false)
 
 const boardColumns = [
   {
@@ -45,15 +53,47 @@ const totalOnFloor = computed(() =>
   boardColumns.reduce((sum, col) => sum + jobsFor(col.statuses).length, 0),
 )
 
+const filtersActive = computed(
+  () => Boolean(advisorId.value || dateFrom.value || dateTo.value || unassignedOnly.value),
+)
+
 function jobsFor(statuses: string[]) {
   return statuses.flatMap((status) => columns.value[status] || [])
+}
+
+function formatReceived(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  } catch {
+    return iso
+  }
+}
+
+async function loadStaff() {
+  try {
+    const { data } = await http.get<StaffOption[]>('/users/staff')
+    staff.value = data
+  } catch {
+    staff.value = []
+  }
 }
 
 async function loadBoard() {
   loading.value = true
   error.value = null
   try {
-    const { data } = await http.get<WorkshopBoardResponse>('/work-orders/board')
+    const { data } = await http.get<WorkshopBoardResponse>('/work-orders/board', {
+      params: {
+        advisor_id: advisorId.value ? Number(advisorId.value) : undefined,
+        date_from: dateFrom.value || undefined,
+        date_to: dateTo.value || undefined,
+        unassigned_only: unassignedOnly.value || undefined,
+      },
+    })
     columns.value = data.columns
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to load workshop board')
@@ -62,7 +102,22 @@ async function loadBoard() {
   }
 }
 
-onMounted(() => void loadBoard())
+function clearFilters() {
+  advisorId.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
+  unassignedOnly.value = false
+}
+
+watch([advisorId, dateFrom, dateTo, unassignedOnly], () => {
+  if (unassignedOnly.value && advisorId.value) advisorId.value = ''
+  void loadBoard()
+})
+
+onMounted(async () => {
+  await loadStaff()
+  await loadBoard()
+})
 </script>
 
 <template>
@@ -73,11 +128,51 @@ onMounted(() => void loadBoard())
         <h1 class="font-display mt-1 text-2xl font-semibold text-black sm:text-4xl">Bay board</h1>
         <p class="mt-2 text-sm text-black/55">
           {{ loading ? 'Loading…' : `${totalOnFloor} active jobs across the floor` }}
+          <span v-if="filtersActive" class="text-[#b8962d]"> · filtered</span>
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button class="ab-btn ab-btn-ghost !px-3 !py-2" type="button" @click="loadBoard">Refresh</button>
         <RouterLink class="ab-btn ab-btn-primary !px-3 !py-2" :to="{ name: 'reception' }">+ Add job</RouterLink>
+      </div>
+    </section>
+
+    <section class="ab-panel grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+      <div>
+        <label class="ab-label" for="board-advisor">Assigned staff</label>
+        <select
+          id="board-advisor"
+          v-model="advisorId"
+          class="ab-input"
+          :disabled="unassignedOnly"
+        >
+          <option value="">All staff</option>
+          <option v-for="person in staff" :key="person.id" :value="String(person.id)">
+            {{ person.full_name }}
+          </option>
+        </select>
+      </div>
+      <div>
+        <label class="ab-label" for="board-from">Received from</label>
+        <input id="board-from" v-model="dateFrom" class="ab-input" type="date" />
+      </div>
+      <div>
+        <label class="ab-label" for="board-to">Received to</label>
+        <input id="board-to" v-model="dateTo" class="ab-input" type="date" />
+      </div>
+      <div class="flex flex-col justify-end gap-2">
+        <label class="flex items-center gap-2 text-sm font-semibold text-black/70">
+          <input v-model="unassignedOnly" type="checkbox" />
+          Unassigned only
+        </label>
+        <button
+          v-if="filtersActive"
+          class="ab-btn ab-btn-ghost !rounded-2xl !px-3 !py-2 text-xs"
+          type="button"
+          @click="clearFilters"
+        >
+          Clear filters
+        </button>
       </div>
     </section>
 
@@ -125,10 +220,19 @@ onMounted(() => void loadBoard())
                   />
                 </div>
               </div>
-              <p class="mt-3 text-xs text-black/45">{{ job.customer_name }}</p>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-black/45">
+                <span>{{ job.customer_name }}</span>
+                <span>{{ formatReceived(job.received_at) }}</span>
+              </div>
+              <p class="mt-1 text-xs font-semibold text-black/55">
+                {{ job.advisor_name || 'Unassigned' }}
+              </p>
             </button>
 
-            <p v-if="!jobsFor(col.statuses).length" class="rounded-2xl border border-dashed border-[#e8dfc4] px-3 py-8 text-center text-xs text-black/35">
+            <p
+              v-if="!jobsFor(col.statuses).length"
+              class="rounded-2xl border border-dashed border-[#e8dfc4] px-3 py-8 text-center text-xs text-black/35"
+            >
               No jobs in this lane
             </p>
 

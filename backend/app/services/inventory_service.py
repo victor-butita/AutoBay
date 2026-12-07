@@ -178,13 +178,19 @@ def _add_movement(
 # --- Suppliers ---
 
 
-def list_suppliers(db: Session, *, search: Optional[str] = None) -> SupplierListOut:
+def list_suppliers(db: Session, *, search: Optional[str] = None, visibility: str = "active") -> SupplierListOut:
     stmt = select(Supplier)
+    count_stmt = select(func.count(Supplier.id))
     if search:
         term = f"%{search.strip()}%"
-        stmt = stmt.where(or_(Supplier.name.ilike(term), Supplier.phone.ilike(term), Supplier.city.ilike(term)))
+        filt = or_(Supplier.name.ilike(term), Supplier.phone.ilike(term), Supplier.city.ilike(term))
+        stmt = stmt.where(filt)
+        count_stmt = count_stmt.where(filt)
+    from app.services.lifecycle import apply_is_active_visibility
+    stmt, count_stmt = apply_is_active_visibility(stmt, count_stmt, Supplier.is_active, visibility)  # type: ignore[arg-type]
+    total = db.scalar(count_stmt) or 0
     rows = db.scalars(stmt.order_by(Supplier.name)).all()
-    return SupplierListOut(items=[SupplierOut.model_validate(r) for r in rows], total=len(rows))
+    return SupplierListOut(items=[SupplierOut.model_validate(r) for r in rows], total=total)
 
 
 def create_supplier(db: Session, payload: SupplierCreate, *, actor: User) -> SupplierOut:
@@ -216,7 +222,10 @@ def list_parts(
     page_size: int = 50,
     search: Optional[str] = None,
     low_stock_only: bool = False,
+    visibility: str = "active",
 ) -> PartListOut:
+    from app.services.lifecycle import apply_is_active_visibility
+
     stmt = select(Part).options(selectinload(Part.preferred_supplier))
     count_stmt = select(func.count(Part.id))
     if search:
@@ -224,6 +233,7 @@ def list_parts(
         filt = or_(Part.sku.ilike(term), Part.name.ilike(term), Part.brand.ilike(term), Part.category.ilike(term))
         stmt = stmt.where(filt)
         count_stmt = count_stmt.where(filt)
+    stmt, count_stmt = apply_is_active_visibility(stmt, count_stmt, Part.is_active, visibility)  # type: ignore[arg-type]
     total = db.scalar(count_stmt) or 0
     rows = db.scalars(stmt.order_by(Part.name).offset((page - 1) * page_size).limit(page_size)).all()
     items = [_part_out(r) for r in rows]
@@ -625,3 +635,51 @@ def receive_goods(db: Session, po_id: int, payload: GoodsReceiptCreate, *, actor
         received_by_id=grn.received_by_id,
         items=[GoodsReceiptItemOut.model_validate(i) for i in grn.items],
     )
+
+
+def archive_parts(db: Session, ids: list[int], *, actor: User, active: bool = False):
+    from app.services.lifecycle import bulk_set_active
+    return bulk_set_active(db, model=Part, ids=ids, active=active, actor_user_id=actor.id, entity_type="part")
+
+
+def archive_suppliers(db: Session, ids: list[int], *, actor: User, active: bool = False):
+    from app.services.lifecycle import bulk_set_active
+    return bulk_set_active(db, model=Supplier, ids=ids, active=active, actor_user_id=actor.id, entity_type="supplier")
+
+
+def delete_part(db: Session, part_id: int, *, actor: User) -> None:
+    part = get_part(db, part_id)
+    if part.qty_on_hand and part.qty_on_hand > 0:
+        raise ConflictError("Cannot delete a part with stock on hand. Archive instead.")
+    if part.qty_reserved and part.qty_reserved > 0:
+        raise ConflictError("Cannot delete a part with reserved stock. Archive instead.")
+    write_audit(db, action="part.deleted", actor_user_id=actor.id, entity_type="part", entity_id=str(part_id), summary=part.sku)
+    db.delete(part)
+    db.flush()
+
+
+def delete_parts(db: Session, ids: list[int], *, actor: User):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_part(session, entity_id, actor=actor)
+
+    return bulk_delete(db, ids=ids, actor_user_id=actor.id, entity_type="part", delete_one=_one)
+
+
+def delete_supplier(db: Session, supplier_id: int, *, actor: User) -> None:
+    row = db.get(Supplier, supplier_id)
+    if not row:
+        raise NotFoundError("Supplier not found")
+    write_audit(db, action="supplier.deleted", actor_user_id=actor.id, entity_type="supplier", entity_id=str(supplier_id), summary=row.name)
+    db.delete(row)
+    db.flush()
+
+
+def delete_suppliers(db: Session, ids: list[int], *, actor: User):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_supplier(session, entity_id, actor=actor)
+
+    return bulk_delete(db, ids=ids, actor_user_id=actor.id, entity_type="supplier", delete_one=_one)

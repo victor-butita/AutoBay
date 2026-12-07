@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import require_permissions
 from app.db.session import get_db
 from app.models.user import User
+from app.schemas.lifecycle import BulkActionOut, BulkIdsIn, Visibility
 from app.schemas.vehicle import VehicleCreate, VehicleListOut, VehicleOut, VehicleUpdate
 from app.services import vehicle_service
 
@@ -18,6 +19,7 @@ def list_vehicles(
     page_size: int = Query(20, ge=1, le=100),
     search: Optional[str] = None,
     customer_id: Optional[int] = None,
+    visibility: Visibility = Query("active"),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("vehicles.read")),
 ) -> VehicleListOut:
@@ -27,6 +29,7 @@ def list_vehicles(
         page_size=page_size,
         search=search,
         customer_id=customer_id,
+        visibility=visibility,
     )
     return VehicleListOut(items=items, total=total, page=page, page_size=page_size)
 
@@ -38,6 +41,43 @@ def create_vehicle(
     current_user: User = Depends(require_permissions("vehicles.create")),
 ) -> VehicleOut:
     result = vehicle_service.create_vehicle(db, payload, actor_user_id=current_user.id)
+    db.commit()
+    return result
+
+
+@router.post("/bulk-archive", response_model=BulkActionOut)
+def bulk_archive_vehicles(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("vehicles.update")),
+) -> BulkActionOut:
+    result = vehicle_service.archive_vehicles(
+        db, payload.ids, actor_user_id=current_user.id, active=False
+    )
+    db.commit()
+    return result
+
+
+@router.post("/bulk-unarchive", response_model=BulkActionOut)
+def bulk_unarchive_vehicles(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("vehicles.update")),
+) -> BulkActionOut:
+    result = vehicle_service.archive_vehicles(
+        db, payload.ids, actor_user_id=current_user.id, active=True
+    )
+    db.commit()
+    return result
+
+
+@router.post("/bulk-delete", response_model=BulkActionOut)
+def bulk_delete_vehicles(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("vehicles.update")),
+) -> BulkActionOut:
+    result = vehicle_service.delete_vehicles(db, payload.ids, actor_user_id=current_user.id)
     db.commit()
     return result
 
@@ -63,3 +103,13 @@ def update_vehicle(
     )
     db.commit()
     return result
+
+
+@router.delete("/{vehicle_id}", status_code=204)
+def delete_vehicle(
+    vehicle_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("vehicles.update")),
+) -> None:
+    vehicle_service.delete_vehicle(db, vehicle_id, actor_user_id=current_user.id)
+    db.commit()

@@ -45,13 +45,18 @@ def list_vehicles(
     page_size: int = 20,
     search: Optional[str] = None,
     customer_id: Optional[int] = None,
+    visibility: str = "active",
 ) -> Tuple[list[VehicleOut], int]:
+    from app.services.lifecycle import apply_is_active_visibility
+
     stmt = select(Vehicle).options(selectinload(Vehicle.customer))
     count_stmt = select(func.count(Vehicle.id))
 
     if customer_id:
         stmt = stmt.where(Vehicle.customer_id == customer_id)
         count_stmt = count_stmt.where(Vehicle.customer_id == customer_id)
+
+    stmt, count_stmt = apply_is_active_visibility(stmt, count_stmt, Vehicle.is_active, visibility)  # type: ignore[arg-type]
 
     if search:
         term = f"%{search.strip()}%"
@@ -176,3 +181,40 @@ def update_vehicle(
     )
     db.flush()
     return _to_out(vehicle)
+
+
+def archive_vehicles(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None, active: bool = False):
+    from app.services.lifecycle import bulk_set_active
+
+    return bulk_set_active(
+        db, model=Vehicle, ids=ids, active=active, actor_user_id=actor_user_id, entity_type="vehicle"
+    )
+
+
+def delete_vehicle(db: Session, vehicle_id: int, *, actor_user_id: Optional[int] = None) -> None:
+    from app.models.work_order import WorkOrder
+    from app.services.lifecycle import count_related
+
+    vehicle = get_vehicle(db, vehicle_id)
+    wo_count = count_related(db, WorkOrder, WorkOrder.vehicle_id, vehicle_id)
+    if wo_count:
+        raise ConflictError(f"Cannot delete vehicle with {wo_count} job card(s). Archive instead.")
+    write_audit(
+        db,
+        action="vehicle.delete",
+        actor_user_id=actor_user_id,
+        entity_type="vehicle",
+        entity_id=str(vehicle_id),
+        summary=f"Deleted vehicle {vehicle.registration_number}",
+    )
+    db.delete(vehicle)
+    db.flush()
+
+
+def delete_vehicles(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_vehicle(session, entity_id, actor_user_id=None)
+
+    return bulk_delete(db, ids=ids, actor_user_id=actor_user_id, entity_type="vehicle", delete_one=_one)

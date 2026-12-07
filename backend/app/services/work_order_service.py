@@ -255,6 +255,7 @@ def _to_out(order: WorkOrder, *, include_history: bool = False) -> WorkOrderOut:
         vehicle_id=order.vehicle_id,
         advisor_id=order.advisor_id,
         status=order.status,
+        is_archived=bool(getattr(order, "is_archived", False)),
         priority=order.priority,
         service_category=order.service_category,
         reported_issue=order.reported_issue,
@@ -305,9 +306,17 @@ def list_work_orders(
     search: Optional[str] = None,
     status: Optional[str] = None,
     customer_id: Optional[int] = None,
+    visibility: str = "active",
 ) -> Tuple[list[WorkOrderOut], int]:
     stmt = _load_query()
     count_stmt = select(func.count(WorkOrder.id))
+
+    if visibility == "active":
+        stmt = stmt.where(WorkOrder.is_archived.is_(False))
+        count_stmt = count_stmt.where(WorkOrder.is_archived.is_(False))
+    elif visibility == "archived":
+        stmt = stmt.where(WorkOrder.is_archived.is_(True))
+        count_stmt = count_stmt.where(WorkOrder.is_archived.is_(True))
 
     if customer_id:
         stmt = stmt.where(WorkOrder.customer_id == customer_id)
@@ -498,14 +507,89 @@ def update_notes(
     return _to_out(get_work_order(db, order.id), include_history=True)
 
 
-def workshop_board(db: Session) -> Dict[str, List[WorkOrderOut]]:
+def workshop_board(
+    db: Session,
+    *,
+    advisor_id: Optional[int] = None,
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
+    unassigned_only: bool = False,
+) -> Dict[str, List[WorkOrderOut]]:
+    stmt = _load_query().where(
+        WorkOrder.status.in_(BOARD_COLUMNS),
+        WorkOrder.is_archived.is_(False),
+    )
+    if advisor_id is not None:
+        stmt = stmt.where(WorkOrder.advisor_id == advisor_id)
+    elif unassigned_only:
+        stmt = stmt.where(WorkOrder.advisor_id.is_(None))
+    if date_from is not None:
+        stmt = stmt.where(WorkOrder.received_at >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(WorkOrder.received_at <= date_to)
+
     rows = db.scalars(
-        _load_query()
-        .where(WorkOrder.status.in_(BOARD_COLUMNS))
-        .order_by(WorkOrder.priority.desc(), WorkOrder.received_at.asc())
+        stmt.order_by(WorkOrder.priority.desc(), WorkOrder.received_at.asc())
     ).all()
     columns: Dict[str, List[WorkOrderOut]] = {status: [] for status in BOARD_COLUMNS}
     for row in rows:
         if row.status in columns:
             columns[row.status].append(_to_out(row))
     return columns
+
+
+def set_work_orders_archived(db: Session, ids: list[int], *, archived: bool, actor: Optional[User] = None):
+    from app.schemas.lifecycle import BulkActionOut, BulkItemResult
+
+    succeeded = []
+    failed = []
+    for wid in ids:
+        order = db.get(WorkOrder, wid)
+        if not order:
+            failed.append(BulkItemResult(id=wid, ok=False, detail="Not found"))
+            continue
+        order.is_archived = archived
+        write_audit(
+            db,
+            action="work_order.unarchive" if not archived else "work_order.archive",
+            actor_user_id=actor.id if actor else None,
+            entity_type="work_order",
+            entity_id=str(wid),
+            summary=f"{'Restored' if not archived else 'Archived'} job {order.job_card_number}",
+        )
+        succeeded.append(wid)
+    db.flush()
+    return BulkActionOut(succeeded=succeeded, failed=failed)
+
+
+def delete_work_order(db: Session, work_order_id: int, *, actor: Optional[User] = None) -> None:
+    order = get_work_order(db, work_order_id)
+    if order.invoices:
+        raise ConflictError("Cannot delete a job with invoices. Archive it instead.")
+    if not order.is_archived and order.status not in {"CANCELLED", "REJECTED"}:
+        raise ConflictError("Archive the job (or cancel it) before deleting.")
+    write_audit(
+        db,
+        action="work_order.delete",
+        actor_user_id=actor.id if actor else None,
+        entity_type="work_order",
+        entity_id=str(work_order_id),
+        summary=f"Deleted job {order.job_card_number}",
+    )
+    db.delete(order)
+    db.flush()
+
+
+def delete_work_orders(db: Session, ids: list[int], *, actor: Optional[User] = None):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_work_order(session, entity_id, actor=None)
+
+    return bulk_delete(
+        db,
+        ids=ids,
+        actor_user_id=actor.id if actor else None,
+        entity_type="work_order",
+        delete_one=_one,
+    )

@@ -2,7 +2,10 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import ListLifecycleBar from '@/components/ui/ListLifecycleBar.vue'
 import PageHero from '@/components/ui/PageHero.vue'
+import { useLifecycleActions } from '@/composables/useLifecycleActions'
+import { useListSelection } from '@/composables/useListSelection'
 import type { Part, Supplier } from '@/types/api'
 
 const parts = ref<Part[]>([])
@@ -12,6 +15,60 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const showPartForm = ref(false)
 const showSupplierForm = ref(false)
+
+const {
+  selected: selectedParts,
+  selectedCount: selectedPartsCount,
+  allSelected: allPartsSelected,
+  isSelected: isPartSelected,
+  toggle: togglePart,
+  toggleAll: toggleAllParts,
+  clear: clearParts,
+} = useListSelection(parts)
+
+const {
+  selected: selectedSuppliers,
+  selectedCount: selectedSuppliersCount,
+  isSelected: isSupplierSelected,
+  toggle: toggleSupplier,
+  clear: clearSuppliers,
+} = useListSelection(suppliers)
+
+const {
+  visibility: partsVisibility,
+  busy: partsBusy,
+  archiveSelected: archiveParts,
+  unarchiveSelected: unarchiveParts,
+  deleteSelected: deleteParts,
+} = useLifecycleActions({
+  resourceLabel: 'part',
+  archivePath: '/parts/bulk-archive',
+  unarchivePath: '/parts/bulk-unarchive',
+  deletePath: '/parts/bulk-delete',
+  onDone: async () => {
+    clearParts()
+    await load()
+  },
+  errorRef: error,
+})
+
+const {
+  visibility: suppliersVisibility,
+  busy: suppliersBusy,
+  archiveSelected: archiveSuppliers,
+  unarchiveSelected: unarchiveSuppliers,
+  deleteSelected: deleteSuppliers,
+} = useLifecycleActions({
+  resourceLabel: 'supplier',
+  archivePath: '/suppliers/bulk-archive',
+  unarchivePath: '/suppliers/bulk-unarchive',
+  deletePath: '/suppliers/bulk-delete',
+  onDone: async () => {
+    clearSuppliers()
+    await load()
+  },
+  errorRef: error,
+})
 
 const partForm = reactive({
   sku: '',
@@ -37,8 +94,16 @@ async function load() {
   error.value = null
   try {
     const [partsRes, suppliersRes] = await Promise.all([
-      http.get<{ items: Part[]; total: number }>('/parts', { params: { search: search.value || undefined, page_size: 100 } }),
-      http.get<{ items: Supplier[] }>('/suppliers'),
+      http.get<{ items: Part[]; total: number }>('/parts', {
+        params: {
+          search: search.value || undefined,
+          page_size: 100,
+          visibility: partsVisibility.value,
+        },
+      }),
+      http.get<{ items: Supplier[] }>('/suppliers', {
+        params: { visibility: suppliersVisibility.value },
+      }),
     ])
     parts.value = partsRes.data.items
     suppliers.value = suppliersRes.data.items
@@ -103,6 +168,8 @@ watch(search, () => {
   window.clearTimeout(timer)
   timer = window.setTimeout(() => void load(), 250)
 })
+watch(partsVisibility, () => void load())
+watch(suppliersVisibility, () => void load())
 
 onMounted(() => void load())
 </script>
@@ -143,12 +210,25 @@ onMounted(() => void load())
     </section>
 
     <section class="ab-panel p-4 sm:p-5">
-      <input v-model="search" class="ab-input" type="search" placeholder="Search SKU, name, brand…" />
+      <div class="space-y-3">
+        <input v-model="search" class="ab-input" type="search" placeholder="Search SKU, name, brand…" />
+        <ListLifecycleBar
+          v-model:visibility="partsVisibility"
+          :selected-count="selectedPartsCount"
+          :archiving="partsBusy"
+          @archive="archiveParts(selectedParts)"
+          @unarchive="unarchiveParts(selectedParts)"
+          @remove="deleteParts(selectedParts)"
+        />
+      </div>
       <p v-if="loading" class="mt-4 text-sm text-black/50">Loading…</p>
       <div v-else class="ab-table-wrap mt-4">
         <table class="ab-table">
           <thead>
             <tr>
+              <th class="w-10">
+                <input type="checkbox" :checked="allPartsSelected" @change="toggleAllParts()" />
+              </th>
               <th>SKU</th>
               <th>Part</th>
               <th>On hand</th>
@@ -160,6 +240,9 @@ onMounted(() => void load())
           </thead>
           <tbody>
             <tr v-for="part in parts" :key="part.id">
+              <td>
+                <input type="checkbox" :checked="isPartSelected(part.id)" @change="togglePart(part.id)" />
+              </td>
               <td class="font-semibold">{{ part.sku }}</td>
               <td>
                 <p class="font-medium">{{ part.name }}</p>
@@ -182,12 +265,37 @@ onMounted(() => void load())
     </section>
 
     <section class="ab-panel p-5">
-      <h2 class="font-display text-xl font-semibold text-black">Suppliers</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-display text-xl font-semibold text-black">Suppliers</h2>
+        <ListLifecycleBar
+          v-model:visibility="suppliersVisibility"
+          :selected-count="selectedSuppliersCount"
+          :archiving="suppliersBusy"
+          @archive="archiveSuppliers(selectedSuppliers)"
+          @unarchive="unarchiveSuppliers(selectedSuppliers)"
+          @remove="deleteSuppliers(selectedSuppliers)"
+        />
+      </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <article v-for="s in suppliers" :key="s.id" class="rounded-2xl border border-[#e8dfc4] p-4">
-          <p class="font-semibold text-black">{{ s.name }}</p>
-          <p class="mt-1 text-sm text-black/55">{{ s.contact_name || '—' }} · {{ s.city || 'No city' }}</p>
-          <p class="mt-1 text-sm text-black/45">{{ s.phone || 'No phone' }}</p>
+        <article
+          v-for="s in suppliers"
+          :key="s.id"
+          class="rounded-2xl border border-[#e8dfc4] p-4"
+          :class="isSupplierSelected(s.id) ? 'ring-1 ring-[#d4af37]' : ''"
+        >
+          <label class="flex items-start gap-2">
+            <input
+              type="checkbox"
+              class="mt-1"
+              :checked="isSupplierSelected(s.id)"
+              @change="toggleSupplier(s.id)"
+            />
+            <span>
+              <p class="font-semibold text-black">{{ s.name }}</p>
+              <p class="mt-1 text-sm text-black/55">{{ s.contact_name || '—' }} · {{ s.city || 'No city' }}</p>
+              <p class="mt-1 text-sm text-black/45">{{ s.phone || 'No phone' }}</p>
+            </span>
+          </label>
         </article>
       </div>
     </section>

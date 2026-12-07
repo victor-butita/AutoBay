@@ -27,6 +27,7 @@ from app.schemas.inventory import (
     SupplierOut,
     SupplierUpdate,
 )
+from app.schemas.lifecycle import BulkActionOut, BulkIdsIn, Visibility
 from app.services import inventory_service
 
 router = APIRouter(tags=["Inventory"])
@@ -35,10 +36,11 @@ router = APIRouter(tags=["Inventory"])
 @router.get("/suppliers", response_model=SupplierListOut)
 def list_suppliers(
     search: Optional[str] = None,
+    visibility: Visibility = Query("active"),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("inventory.read")),
 ) -> SupplierListOut:
-    return inventory_service.list_suppliers(db, search=search)
+    return inventory_service.list_suppliers(db, search=search, visibility=visibility)
 
 
 @router.post("/suppliers", response_model=SupplierOut, status_code=201)
@@ -48,6 +50,39 @@ def create_supplier(
     current_user: User = Depends(require_permissions("inventory.manage")),
 ) -> SupplierOut:
     result = inventory_service.create_supplier(db, payload, actor=current_user)
+    db.commit()
+    return result
+
+
+@router.post("/suppliers/bulk-archive", response_model=BulkActionOut)
+def bulk_archive_suppliers(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.archive_suppliers(db, payload.ids, actor=current_user, active=False)
+    db.commit()
+    return result
+
+
+@router.post("/suppliers/bulk-unarchive", response_model=BulkActionOut)
+def bulk_unarchive_suppliers(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.archive_suppliers(db, payload.ids, actor=current_user, active=True)
+    db.commit()
+    return result
+
+
+@router.post("/suppliers/bulk-delete", response_model=BulkActionOut)
+def bulk_delete_suppliers(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.delete_suppliers(db, payload.ids, actor=current_user)
     db.commit()
     return result
 
@@ -64,17 +99,33 @@ def update_supplier(
     return result
 
 
+@router.delete("/suppliers/{supplier_id}", status_code=204)
+def delete_supplier(
+    supplier_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> None:
+    inventory_service.delete_supplier(db, supplier_id, actor=current_user)
+    db.commit()
+
+
 @router.get("/parts", response_model=PartListOut)
 def list_parts(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     search: Optional[str] = None,
     low_stock_only: bool = False,
+    visibility: Visibility = Query("active"),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("inventory.read")),
 ) -> PartListOut:
     return inventory_service.list_parts(
-        db, page=page, page_size=page_size, search=search, low_stock_only=low_stock_only
+        db,
+        page=page,
+        page_size=page_size,
+        search=search,
+        low_stock_only=low_stock_only,
+        visibility=visibility,
     )
 
 
@@ -89,6 +140,39 @@ def create_part(
     return result
 
 
+@router.post("/parts/bulk-archive", response_model=BulkActionOut)
+def bulk_archive_parts(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.archive_parts(db, payload.ids, actor=current_user, active=False)
+    db.commit()
+    return result
+
+
+@router.post("/parts/bulk-unarchive", response_model=BulkActionOut)
+def bulk_unarchive_parts(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.archive_parts(db, payload.ids, actor=current_user, active=True)
+    db.commit()
+    return result
+
+
+@router.post("/parts/bulk-delete", response_model=BulkActionOut)
+def bulk_delete_parts(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> BulkActionOut:
+    result = inventory_service.delete_parts(db, payload.ids, actor=current_user)
+    db.commit()
+    return result
+
+
 @router.patch("/parts/{part_id}", response_model=PartOut)
 def update_part(
     part_id: int,
@@ -99,6 +183,16 @@ def update_part(
     result = inventory_service.update_part(db, part_id, payload, actor=current_user)
     db.commit()
     return result
+
+
+@router.delete("/parts/{part_id}", status_code=204)
+def delete_part(
+    part_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory.manage")),
+) -> None:
+    inventory_service.delete_part(db, part_id, actor=current_user)
+    db.commit()
 
 
 @router.post("/parts/{part_id}/adjust", response_model=PartOut)

@@ -59,9 +59,13 @@ def list_users(
     page_size: int = 50,
     search: Optional[str] = None,
     staff_only: Optional[bool] = None,
+    visibility: str = "active",
 ) -> Tuple[List[UserOut], int]:
+    from app.services.lifecycle import apply_is_active_visibility
+
     query = select(User).options(selectinload(User.roles), selectinload(User.customer_profile))
     count_query = select(func.count(User.id))
+    query, count_query = apply_is_active_visibility(query, count_query, User.is_active, visibility)  # type: ignore[arg-type]
     if staff_only is True:
         query = query.where(User.is_staff.is_(True))
         count_query = count_query.where(User.is_staff.is_(True))
@@ -280,3 +284,42 @@ def admin_reset_password(
     )
     db.flush()
     return _to_out(user)
+
+
+def archive_users(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None, active: bool = False):
+    from app.services.lifecycle import bulk_set_active
+    # Never archive yourself via bulk
+    ids = [i for i in ids if i != actor_user_id]
+    return bulk_set_active(db, model=User, ids=ids, active=active, actor_user_id=actor_user_id, entity_type="user")
+
+
+def delete_user(db: Session, user_id: int, *, actor_user_id: Optional[int] = None) -> None:
+    if actor_user_id and user_id == actor_user_id:
+        raise ConflictError("You cannot delete your own account")
+    user = db.get(User, user_id)
+    if not user:
+        raise NotFoundError("User not found")
+    if not user.is_active:
+        # allow delete only when already archived
+        pass
+    else:
+        raise ConflictError("Archive the user before deleting")
+    write_audit(
+        db,
+        action="user.delete",
+        actor_user_id=actor_user_id,
+        entity_type="user",
+        entity_id=str(user_id),
+        summary=f"Deleted user {user.email}",
+    )
+    db.delete(user)
+    db.flush()
+
+
+def delete_users(db: Session, ids: list[int], *, actor_user_id: Optional[int] = None):
+    from app.services.lifecycle import bulk_delete
+
+    def _one(session: Session, entity_id: int) -> None:
+        delete_user(session, entity_id, actor_user_id=actor_user_id)
+
+    return bulk_delete(db, ids=ids, actor_user_id=actor_user_id, entity_type="user", delete_one=_one)

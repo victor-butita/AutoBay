@@ -102,6 +102,7 @@ export interface WorkOrder {
   vehicle_id: number
   advisor_id?: number | null
   status: string
+  is_archived?: boolean
   priority: string
   service_category?: string | null
   reported_issue: string

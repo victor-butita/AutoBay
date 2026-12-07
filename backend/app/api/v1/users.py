@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import require_permissions
 from app.db.session import get_db
 from app.models.user import User
+from app.schemas.lifecycle import BulkActionOut, BulkIdsIn, Visibility
 from app.schemas.user import (
     AdminPasswordResetRequest,
     AdminUserCreateRequest,
@@ -57,11 +58,17 @@ def list_users(
     page_size: int = Query(50, ge=1, le=100),
     search: Optional[str] = None,
     staff_only: Optional[bool] = None,
+    visibility: Visibility = Query("active"),
     db: Session = Depends(get_db),
     _: User = Depends(require_permissions("staff.read")),
 ) -> UserListOut:
     items, total = user_service.list_users(
-        db, page=page, page_size=page_size, search=search, staff_only=staff_only
+        db,
+        page=page,
+        page_size=page_size,
+        search=search,
+        staff_only=staff_only,
+        visibility=visibility,
     )
     return UserListOut(items=items, total=total)
 
@@ -73,6 +80,43 @@ def create_user(
     current_user: User = Depends(require_permissions("staff.create")),
 ) -> UserOut:
     result = user_service.create_user(db, payload, actor_user_id=current_user.id)
+    db.commit()
+    return result
+
+
+@router.post("/bulk-archive", response_model=BulkActionOut)
+def bulk_archive_users(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("staff.update")),
+) -> BulkActionOut:
+    result = user_service.archive_users(
+        db, payload.ids, actor_user_id=current_user.id, active=False
+    )
+    db.commit()
+    return result
+
+
+@router.post("/bulk-unarchive", response_model=BulkActionOut)
+def bulk_unarchive_users(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("staff.update")),
+) -> BulkActionOut:
+    result = user_service.archive_users(
+        db, payload.ids, actor_user_id=current_user.id, active=True
+    )
+    db.commit()
+    return result
+
+
+@router.post("/bulk-delete", response_model=BulkActionOut)
+def bulk_delete_users(
+    payload: BulkIdsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("staff.update")),
+) -> BulkActionOut:
+    result = user_service.delete_users(db, payload.ids, actor_user_id=current_user.id)
     db.commit()
     return result
 
