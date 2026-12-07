@@ -14,7 +14,7 @@ from app.models.inventory import (
 )
 from app.models.quotation import Quotation, QuotationApproval, QuotationItem
 from app.models.role import Permission, Role, role_permissions, user_roles
-from app.models.user import RefreshToken, User
+from app.models.user import PasswordResetToken, RefreshToken, User
 from app.models.vehicle import Vehicle
 from app.models.work_order import WorkOrder, WorkOrderStatusHistory
 
@@ -29,6 +29,7 @@ __all__ = [
     "InvoiceItem",
     "Part",
     "PartReservation",
+    "PasswordResetToken",
     "Payment",
     "PaymentAttempt",
     "Permission",

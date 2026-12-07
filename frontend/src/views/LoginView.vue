@@ -157,7 +157,15 @@ function onSubmit() {
             <input id="email" v-model="loginForm.email" class="ab-input" type="email" required autocomplete="username" />
           </div>
           <div>
-            <label class="ab-label" for="password">Password</label>
+            <div class="mb-1.5 flex items-center justify-between gap-2">
+              <label class="ab-label !mb-0" for="password">Password</label>
+              <RouterLink
+                class="text-xs font-semibold text-[#b8962d] hover:text-black"
+                :to="{ name: 'forgot-password' }"
+              >
+                Forgot password?
+              </RouterLink>
+            </div>
             <input id="password" v-model="loginForm.password" class="ab-input" type="password" required autocomplete="current-password" />
           </div>
         </template>

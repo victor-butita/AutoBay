@@ -124,7 +124,7 @@ onBeforeUnmount(() => stopTimer())
           {{ garage.brand }}
         </p>
         <h1 class="mt-4 max-w-xl font-display text-2xl font-semibold leading-tight text-black sm:text-3xl">
-          Service your car without chasing the workshop by phone.
+          Book in. Track the bay. Drive out informed.
         </h1>
         <p class="mt-3 max-w-lg text-base text-black/60 sm:text-lg">
           {{ current.caption }}

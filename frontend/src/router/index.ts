@@ -19,6 +19,18 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('@/views/ForgotPasswordView.vue'),
+      meta: { public: true },
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/ResetPasswordView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/app',
       component: () => import('@/layouts/AdminLayout.vue'),
       meta: { requiresAuth: true, staffOnly: true },
@@ -88,6 +100,11 @@ const router = createRouter({
           name: 'analytics',
           component: () => import('@/views/AnalyticsView.vue'),
         },
+        {
+          path: 'users',
+          name: 'users-admin',
+          component: () => import('@/views/UsersAdminView.vue'),
+        },
       ],
     },
     {
@@ -124,6 +141,11 @@ const router = createRouter({
           path: 'invoices/:id',
           name: 'portal-invoice',
           component: () => import('@/views/portal/PortalInvoiceView.vue'),
+        },
+        {
+          path: 'profile',
+          name: 'portal-profile',
+          component: () => import('@/views/portal/PortalProfileView.vue'),
         },
       ],
     },

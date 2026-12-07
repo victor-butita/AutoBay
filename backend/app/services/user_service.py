@@ -1,13 +1,22 @@
-from typing import List, Optional
+from datetime import datetime, timezone
+from typing import List, Optional, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from app.core.security import hash_password
+from app.models.customer import Customer
 from app.models.role import Role
-from app.models.user import User
-from app.schemas.user import StaffCreateRequest, StaffUpdateRequest, UserOut
+from app.models.user import RefreshToken, User
+from app.schemas.user import (
+    AdminPasswordResetRequest,
+    AdminUserCreateRequest,
+    AdminUserUpdateRequest,
+    StaffCreateRequest,
+    StaffUpdateRequest,
+    UserOut,
+)
 from app.services.audit import write_audit
 
 
@@ -20,17 +29,55 @@ def _to_out(user: User) -> UserOut:
         is_active=user.is_active,
         is_staff=user.is_staff,
         roles=user.role_codes(),
+        last_login_at=user.last_login_at,
+        customer_id=user.customer_profile.id if user.customer_profile else None,
+    )
+
+
+def _load_user(db: Session, user_id: int) -> Optional[User]:
+    return db.scalar(
+        select(User)
+        .options(selectinload(User.roles), selectinload(User.customer_profile))
+        .where(User.id == user_id)
     )
 
 
 def list_staff(db: Session) -> List[UserOut]:
     users = db.scalars(
         select(User)
-        .options(selectinload(User.roles))
+        .options(selectinload(User.roles), selectinload(User.customer_profile))
         .where(User.is_staff.is_(True))
         .order_by(User.full_name.asc())
     ).all()
     return [_to_out(user) for user in users]
+
+
+def list_users(
+    db: Session,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+    search: Optional[str] = None,
+    staff_only: Optional[bool] = None,
+) -> Tuple[List[UserOut], int]:
+    query = select(User).options(selectinload(User.roles), selectinload(User.customer_profile))
+    count_query = select(func.count(User.id))
+    if staff_only is True:
+        query = query.where(User.is_staff.is_(True))
+        count_query = count_query.where(User.is_staff.is_(True))
+    elif staff_only is False:
+        query = query.where(User.is_staff.is_(False))
+        count_query = count_query.where(User.is_staff.is_(False))
+    if search:
+        term = f"%{search.strip()}%"
+        filt = or_(User.email.ilike(term), User.full_name.ilike(term), User.phone.ilike(term))
+        query = query.where(filt)
+        count_query = count_query.where(filt)
+    total = db.scalar(count_query) or 0
+    rows = db.scalars(
+        query.order_by(User.full_name.asc()).offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    return [_to_out(row) for row in rows], total
 
 
 def create_staff(
@@ -39,38 +86,94 @@ def create_staff(
     *,
     actor_user_id: Optional[int] = None,
 ) -> UserOut:
+    return create_user(
+        db,
+        AdminUserCreateRequest(
+            email=payload.email,
+            full_name=payload.full_name,
+            phone=payload.phone,
+            password=payload.password,
+            role_codes=payload.role_codes,
+            is_active=payload.is_active,
+            create_customer_profile=False,
+        ),
+        actor_user_id=actor_user_id,
+    )
+
+
+def create_user(
+    db: Session,
+    payload: AdminUserCreateRequest,
+    *,
+    actor_user_id: Optional[int] = None,
+) -> UserOut:
     email = payload.email.lower().strip()
     if db.scalar(select(User).where(User.email == email)):
         raise ConflictError("Email is already registered")
+    if payload.phone:
+        phone = payload.phone.strip()
+        if db.scalar(select(User).where(User.phone == phone)):
+            raise ConflictError("Phone number is already registered")
+    else:
+        phone = None
 
     roles = db.scalars(select(Role).where(Role.code.in_(payload.role_codes))).all()
     found = {role.code for role in roles}
     missing = set(payload.role_codes) - found
     if missing:
         raise NotFoundError(f"Unknown roles: {', '.join(sorted(missing))}")
-    if any(role.code == "customer" for role in roles) and len(roles) == 1:
+
+    role_codes = {role.code for role in roles}
+    is_customer_only = role_codes == {"customer"}
+    is_staff = bool(role_codes - {"customer"})
+    if not is_staff and not is_customer_only:
+        raise ValidationAppError("Select at least one role")
+    if is_staff and role_codes == {"customer"}:
         raise ConflictError("Staff accounts require a staff role")
+
+    want_customer = payload.create_customer_profile or is_customer_only or "customer" in role_codes
 
     user = User(
         email=email,
-        phone=payload.phone,
+        phone=phone,
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
         is_active=payload.is_active,
-        is_staff=True,
+        is_staff=is_staff,
         roles=list(roles),
     )
     db.add(user)
     db.flush()
+
+    if want_customer:
+        if not phone:
+            raise ValidationAppError("Phone is required for customer profiles")
+        parts = payload.full_name.strip().split(" ", 1)
+        db.add(
+            Customer(
+                user_id=user.id,
+                first_name=parts[0],
+                last_name=parts[1] if len(parts) > 1 else parts[0],
+                email=email,
+                phone=phone,
+                city=payload.city,
+                address_line=payload.address_line,
+                segment="retail",
+            )
+        )
+
     write_audit(
         db,
-        action="staff.create",
+        action="user.create",
         actor_user_id=actor_user_id,
         entity_type="user",
         entity_id=str(user.id),
-        summary=f"Created staff user {email}",
+        summary=f"Created user {email} ({', '.join(sorted(role_codes))})",
     )
-    return _to_out(user)
+    db.flush()
+    loaded = _load_user(db, user.id)
+    assert loaded
+    return _to_out(loaded)
 
 
 def update_staff(
@@ -80,14 +183,43 @@ def update_staff(
     *,
     actor_user_id: Optional[int] = None,
 ) -> UserOut:
-    user = db.scalar(
-        select(User).options(selectinload(User.roles)).where(User.id == user_id, User.is_staff.is_(True))
+    return update_user(
+        db,
+        user_id,
+        AdminUserUpdateRequest(
+            full_name=payload.full_name,
+            phone=payload.phone,
+            is_active=payload.is_active,
+            role_codes=payload.role_codes,
+        ),
+        actor_user_id=actor_user_id,
+        staff_only=True,
     )
-    if not user:
-        raise NotFoundError("Staff user not found")
+
+
+def update_user(
+    db: Session,
+    user_id: int,
+    payload: AdminUserUpdateRequest,
+    *,
+    actor_user_id: Optional[int] = None,
+    staff_only: bool = False,
+) -> UserOut:
+    user = _load_user(db, user_id)
+    if not user or (staff_only and not user.is_staff):
+        raise NotFoundError("User not found")
 
     data = payload.model_dump(exclude_unset=True)
     role_codes = data.pop("role_codes", None)
+    if "phone" in data and data["phone"]:
+        phone = data["phone"].strip()
+        clash = db.scalar(select(User).where(User.phone == phone, User.id != user.id))
+        if clash:
+            raise ConflictError("Phone number is already registered")
+        user.phone = phone
+        if user.customer_profile:
+            user.customer_profile.phone = phone
+        data.pop("phone", None)
     for key, value in data.items():
         setattr(user, key, value)
 
@@ -97,15 +229,54 @@ def update_staff(
         missing = set(role_codes) - found
         if missing:
             raise NotFoundError(f"Unknown roles: {', '.join(sorted(missing))}")
+        codes = {role.code for role in roles}
+        if not codes:
+            raise ValidationAppError("At least one role is required")
         user.roles = list(roles)
+        user.is_staff = bool(codes - {"customer"})
 
     write_audit(
         db,
-        action="staff.update",
+        action="user.update",
         actor_user_id=actor_user_id,
         entity_type="user",
         entity_id=str(user.id),
-        summary=f"Updated staff user {user.email}",
+        summary=f"Updated user {user.email}",
+    )
+    db.flush()
+    loaded = _load_user(db, user.id)
+    assert loaded
+    return _to_out(loaded)
+
+
+def admin_reset_password(
+    db: Session,
+    user_id: int,
+    payload: AdminPasswordResetRequest,
+    *,
+    actor: User,
+) -> UserOut:
+    user = _load_user(db, user_id)
+    if not user:
+        raise NotFoundError("User not found")
+    if user.id == actor.id and "system.admin" not in actor.permission_codes():
+        # Owners can still reset themselves via change-password; allow admin reset for others primarily.
+        pass
+    if "garage_owner" in user.role_codes() and "system.admin" not in actor.permission_codes():
+        raise ForbiddenError("Only a system admin can reset an owner password")
+
+    user.hashed_password = hash_password(payload.new_password)
+    for refresh in db.scalars(
+        select(RefreshToken).where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+    ).all():
+        refresh.revoked_at = datetime.now(timezone.utc)
+    write_audit(
+        db,
+        action="user.password_reset",
+        actor_user_id=actor.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        summary=f"Admin reset password for {user.email}",
     )
     db.flush()
     return _to_out(user)

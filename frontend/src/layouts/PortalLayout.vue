@@ -13,6 +13,7 @@ const nav = [
   { name: 'portal-home', label: 'My jobs', match: ['portal-home', 'portal-job', 'portal-quotation'] },
   { name: 'portal-appointments', label: 'Appointments', match: ['portal-appointments'] },
   { name: 'portal-invoices', label: 'Invoices', match: ['portal-invoices', 'portal-invoice'] },
+  { name: 'portal-profile', label: 'Profile', match: ['portal-profile'] },
 ] as const
 
 const activeName = computed(() => String(route.name ?? ''))

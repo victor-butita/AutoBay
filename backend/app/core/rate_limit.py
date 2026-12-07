@@ -33,6 +33,7 @@ class SlidingWindowLimiter:
 
 login_limiter = SlidingWindowLimiter(limit=10, window_seconds=60)
 register_limiter = SlidingWindowLimiter(limit=5, window_seconds=60)
+forgot_password_limiter = SlidingWindowLimiter(limit=5, window_seconds=60)
 
 
 def client_key(request: Request, suffix: str = "") -> str:
@@ -57,5 +58,16 @@ def enforce_register_rate_limit(request: Request) -> None:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many registration attempts. Try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def enforce_forgot_password_rate_limit(request: Request, email: str) -> None:
+    key = client_key(request, f"forgot:{email.lower().strip()}")
+    allowed, retry_after = forgot_password_limiter.check(key)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many reset attempts. Try again shortly.",
             headers={"Retry-After": str(retry_after)},
         )

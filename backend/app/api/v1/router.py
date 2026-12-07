@@ -9,6 +9,7 @@ from app.api.v1 import (
     inventory,
     portal,
     quotations,
+    roles,
     users,
     vehicles,
     work_orders,
@@ -19,6 +20,7 @@ api_router.include_router(auth.router)
 api_router.include_router(customers.router)
 api_router.include_router(vehicles.router)
 api_router.include_router(users.router)
+api_router.include_router(roles.router)
 api_router.include_router(work_orders.router)
 api_router.include_router(quotations.router)
 api_router.include_router(appointments.router)

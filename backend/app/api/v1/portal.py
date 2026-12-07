@@ -13,10 +13,17 @@ from app.schemas.appointment import (
     AppointmentRequest,
     AvailabilitySlotListOut,
 )
+from app.schemas.auth import PortalProfileOut, PortalProfileUpdate
 from app.schemas.billing import InvoiceListOut, InvoiceOut, MpesaStkIn, PaymentOut
 from app.schemas.quotation import QuotationDecisionIn, QuotationListOut, QuotationOut
 from app.schemas.work_order import WorkOrderListOut, WorkOrderOut
-from app.services import appointment_service, billing_service, quotation_service, work_order_service
+from app.services import (
+    appointment_service,
+    auth_service,
+    billing_service,
+    quotation_service,
+    work_order_service,
+)
 
 router = APIRouter(prefix="/portal", tags=["Customer Portal"])
 
@@ -42,6 +49,29 @@ def portal_me(
         "customer_name": customer.full_name,
         "phone": customer.phone,
     }
+
+
+@router.get("/profile", response_model=PortalProfileOut)
+def portal_profile(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> PortalProfileOut:
+    customer = _portal_customer(db, current_user)
+    return auth_service.portal_profile_out(current_user, customer)
+
+
+@router.patch("/profile", response_model=PortalProfileOut)
+def update_portal_profile(
+    payload: PortalProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("portal.self")),
+) -> PortalProfileOut:
+    customer = _portal_customer(db, current_user)
+    result = auth_service.update_portal_profile(
+        db, user=current_user, customer=customer, payload=payload
+    )
+    db.commit()
+    return result
 
 
 @router.get("/jobs", response_model=WorkOrderListOut)

@@ -2,13 +2,21 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
-from app.core.rate_limit import enforce_login_rate_limit, enforce_register_rate_limit
+from app.core.rate_limit import (
+    enforce_forgot_password_rate_limit,
+    enforce_login_rate_limit,
+    enforce_register_rate_limit,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
+    ForgotPasswordOut,
+    ForgotPasswordRequest,
     LoginRequest,
+    PasswordChangeRequest,
     RefreshRequest,
     RegisterCustomerRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserMeOut,
 )
@@ -84,3 +92,36 @@ def me(current_user: User = Depends(get_current_user)) -> UserMeOut:
         roles=current_user.role_codes(),
         permissions=sorted(current_user.permission_codes()),
     )
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordOut)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> ForgotPasswordOut:
+    enforce_forgot_password_rate_limit(request, payload.email)
+    result = auth_service.request_password_reset(db, payload.email)
+    db.commit()
+    return result
+
+
+@router.post("/reset-password", response_model=MessageOut)
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+) -> MessageOut:
+    auth_service.reset_password_with_token(db, payload.token, payload.new_password)
+    db.commit()
+    return MessageOut(message="Password updated. You can sign in now.")
+
+
+@router.post("/change-password", response_model=MessageOut)
+def change_password(
+    payload: PasswordChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MessageOut:
+    auth_service.change_password(db, current_user, payload)
+    db.commit()
+    return MessageOut(message="Password changed")

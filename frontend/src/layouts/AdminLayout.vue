@@ -18,6 +18,7 @@ const nav = [
   { name: 'Procurement', to: '/app/procurement', match: ['procurement'] },
   { name: 'POS', to: '/app/billing', match: ['billing'] },
   { name: 'Analytics', to: '/app/analytics', match: ['analytics'] },
+  { name: 'Users & roles', to: '/app/users', match: ['users-admin'] },
   { name: 'Customers', to: '/app/customers', match: ['customers', 'customer-detail'] },
   { name: 'Vehicles', to: '/app/vehicles', match: ['vehicles'] },
 ]
