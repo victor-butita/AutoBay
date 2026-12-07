@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import func, or_, select
@@ -9,13 +10,66 @@ from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.work_order import WorkOrder, WorkOrderStatusHistory
 from app.schemas.work_order import (
+    JobTrackingOut,
     ReceptionCreate,
     StatusHistoryOut,
+    TrackingStageOut,
     WorkOrderNotesUpdate,
     WorkOrderOut,
     WorkOrderStatusUpdate,
 )
 from app.services.audit import write_audit
+
+# Customer/admin facing progress (Kilimall-style). Internal statuses map into these stages.
+TRACK_STAGES = [
+    {
+        "code": "received",
+        "label": "Received",
+        "description": "Vehicle checked in at the bay",
+        "statuses": ["RECEIVED", "INSPECTION_PENDING"],
+    },
+    {
+        "code": "diagnosis",
+        "label": "Diagnosis",
+        "description": "Inspection and fault finding",
+        "statuses": ["DIAGNOSIS_IN_PROGRESS"],
+    },
+    {
+        "code": "approval",
+        "label": "Approval",
+        "description": "Quotation ready for your decision",
+        "statuses": ["AWAITING_CUSTOMER_APPROVAL"],
+    },
+    {
+        "code": "workshop",
+        "label": "In workshop",
+        "description": "Parts and labour underway",
+        "statuses": ["APPROVED", "AWAITING_PARTS", "IN_PROGRESS", "ON_HOLD"],
+    },
+    {
+        "code": "quality",
+        "label": "Quality check",
+        "description": "Final inspection before handover",
+        "statuses": ["QUALITY_CHECK", "COMPLETED"],
+    },
+    {
+        "code": "ready",
+        "label": "Ready",
+        "description": "Ready for collection",
+        "statuses": ["READY_FOR_COLLECTION"],
+    },
+    {
+        "code": "collected",
+        "label": "Collected",
+        "description": "Vehicle handed over",
+        "statuses": ["COLLECTED"],
+    },
+]
+
+STATUS_TO_STAGE_INDEX: Dict[str, int] = {}
+for _idx, _stage in enumerate(TRACK_STAGES):
+    for _status in _stage["statuses"]:
+        STATUS_TO_STAGE_INDEX[_status] = _idx
 
 VALID_STATUSES = [
     "RECEIVED",
@@ -104,9 +158,83 @@ def _next_job_card_number(db: Session) -> str:
     return f"{prefix}{seq:05d}"
 
 
+def _build_tracking(order: WorkOrder) -> JobTrackingOut:
+    history_rows = list(order.status_history or [])
+    stage_reached_at: Dict[str, datetime] = {}
+    for item in history_rows:
+        idx = STATUS_TO_STAGE_INDEX.get(item.to_status)
+        if idx is None:
+            continue
+        code = TRACK_STAGES[idx]["code"]
+        if code not in stage_reached_at:
+            stage_reached_at[code] = item.created_at
+
+    is_cancelled = order.status in {"CANCELLED", "REJECTED"}
+    is_on_hold = order.status == "ON_HOLD"
+    current_idx = STATUS_TO_STAGE_INDEX.get(order.status)
+    if current_idx is None and history_rows:
+        for item in reversed(history_rows):
+            if item.to_status in STATUS_TO_STAGE_INDEX:
+                current_idx = STATUS_TO_STAGE_INDEX[item.to_status]
+                break
+    if current_idx is None:
+        current_idx = 0
+
+    stages: List[TrackingStageOut] = []
+    for idx, stage in enumerate(TRACK_STAGES):
+        if is_cancelled:
+            state = "completed" if idx < current_idx else ("current" if idx == current_idx else "upcoming")
+            if idx > current_idx:
+                state = "skipped"
+        elif idx < current_idx:
+            state = "completed"
+        elif idx == current_idx:
+            state = "current"
+        else:
+            state = "upcoming"
+        stages.append(
+            TrackingStageOut(
+                code=stage["code"],
+                label=stage["label"],
+                description=stage["description"],
+                state=state,
+                reached_at=stage_reached_at.get(stage["code"]),
+            )
+        )
+
+    if is_cancelled:
+        summary = "This job was cancelled" if order.status == "CANCELLED" else "Quotation was rejected"
+        percent = 0
+        current_code = None
+        current_label = order.status.replace("_", " ").title()
+    else:
+        current_code = TRACK_STAGES[current_idx]["code"]
+        current_label = TRACK_STAGES[current_idx]["label"]
+        if is_on_hold:
+            summary = "On hold — work paused in the workshop"
+        else:
+            summary = TRACK_STAGES[current_idx]["description"]
+        # Treat collected as 100%; earlier stages proportional.
+        if order.status == "COLLECTED":
+            percent = 100
+        else:
+            percent = int(round((current_idx / max(len(TRACK_STAGES) - 1, 1)) * 100))
+
+    return JobTrackingOut(
+        current_stage_code=current_code,
+        current_stage_label=current_label,
+        percent_complete=percent,
+        is_cancelled=is_cancelled,
+        is_on_hold=is_on_hold,
+        summary=summary,
+        stages=stages,
+    )
+
+
 def _to_out(order: WorkOrder, *, include_history: bool = False) -> WorkOrderOut:
+    history_rows = list(order.status_history or [])
     history: list[StatusHistoryOut] = []
-    if include_history:
+    if include_history or history_rows:
         history = [
             StatusHistoryOut(
                 id=item.id,
@@ -115,7 +243,7 @@ def _to_out(order: WorkOrder, *, include_history: bool = False) -> WorkOrderOut:
                 reason=item.reason,
                 created_at=item.created_at,
             )
-            for item in order.status_history
+            for item in history_rows
         ]
     vehicle_label = None
     if order.vehicle:
@@ -149,6 +277,7 @@ def _to_out(order: WorkOrder, *, include_history: bool = False) -> WorkOrderOut:
         vehicle_label=vehicle_label,
         advisor_name=order.advisor.full_name if order.advisor else None,
         status_history=history,
+        tracking=_build_tracking(order),
     )
 
 

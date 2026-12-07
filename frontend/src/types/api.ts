@@ -77,6 +77,24 @@ export interface StatusHistory {
   created_at: string
 }
 
+export interface TrackingStage {
+  code: string
+  label: string
+  description: string
+  state: 'completed' | 'current' | 'upcoming' | 'skipped' | string
+  reached_at?: string | null
+}
+
+export interface JobTracking {
+  current_stage_code?: string | null
+  current_stage_label?: string | null
+  percent_complete: number
+  is_cancelled: boolean
+  is_on_hold: boolean
+  summary: string
+  stages: TrackingStage[]
+}
+
 export interface WorkOrder {
   id: number
   job_card_number: string
@@ -106,6 +124,7 @@ export interface WorkOrder {
   vehicle_label?: string | null
   advisor_name?: string | null
   status_history?: StatusHistory[]
+  tracking?: JobTracking | null
 }
 
 export interface WorkOrderListResponse {

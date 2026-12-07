@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import OrderTracker from '@/components/OrderTracker.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Quotation, WorkOrder } from '@/types/api'
 
@@ -59,6 +60,30 @@ onMounted(async () => {
           <p class="mt-2 text-lg font-semibold text-black">{{ job.reported_issue }}</p>
           <p v-if="job.service_category" class="mt-3 text-sm text-black/50">Category · {{ job.service_category }}</p>
         </div>
+      </section>
+
+      <OrderTracker v-if="job.tracking" :tracking="job.tracking" />
+
+      <section v-if="job.status_history?.length" class="rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5">
+        <h2 class="font-display text-xl font-semibold text-black">Activity</h2>
+        <ol class="mt-4 space-y-3">
+          <li
+            v-for="item in [...job.status_history].reverse()"
+            :key="item.id"
+            class="flex items-start justify-between gap-3 border-b border-[#efe6cf] pb-3 text-sm last:border-0"
+          >
+            <div>
+              <p class="font-semibold text-black">
+                {{ item.from_status ? `${item.from_status.replaceAll('_', ' ')} → ` : '' }}
+                {{ item.to_status.replaceAll('_', ' ') }}
+              </p>
+              <p v-if="item.reason" class="mt-1 text-black/45">{{ item.reason }}</p>
+            </div>
+            <p class="shrink-0 text-xs text-black/40">
+              {{ new Date(item.created_at).toLocaleString() }}
+            </p>
+          </li>
+        </ol>
       </section>
 
       <section class="space-y-3">

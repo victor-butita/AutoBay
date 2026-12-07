@@ -63,7 +63,8 @@ onMounted(() => void loadJobs())
               <th>Vehicle</th>
               <th>Customer</th>
               <th>Issue</th>
-              <th>Priority</th>
+              <th>Stage</th>
+              <th>Progress</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -77,8 +78,22 @@ onMounted(() => void loadJobs())
               <td class="font-semibold text-ink-950">{{ job.job_card_number }}</td>
               <td class="font-display font-bold tracking-wide">{{ job.vehicle_registration }}</td>
               <td>{{ job.customer_name }}</td>
-              <td class="max-w-[16rem] truncate">{{ job.reported_issue }}</td>
-              <td>{{ job.priority }}</td>
+              <td class="max-w-[14rem] truncate">{{ job.reported_issue }}</td>
+              <td class="whitespace-nowrap text-sm font-semibold text-[#8a6d1d]">
+                {{ job.tracking?.current_stage_label || '—' }}
+              </td>
+              <td class="min-w-[7rem]">
+                <div v-if="job.tracking" class="flex items-center gap-2">
+                  <div class="h-1.5 w-16 overflow-hidden rounded-full bg-[#f0e8d4]">
+                    <div
+                      class="h-full rounded-full bg-[#d4af37]"
+                      :style="{ width: `${job.tracking.percent_complete}%` }"
+                    />
+                  </div>
+                  <span class="text-xs font-semibold text-black/50">{{ job.tracking.percent_complete }}%</span>
+                </div>
+                <span v-else class="text-xs text-black/35">—</span>
+              </td>
               <td><StatusBadge :status="job.status" /></td>
             </tr>
           </tbody>

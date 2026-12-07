@@ -3,9 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import OrderTracker from '@/components/OrderTracker.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { garage } from '@/content/garage'
+import { useSiteStore } from '@/stores/site'
 import type { PortalMe, WorkOrder, WorkOrderListResponse } from '@/types/api'
+
+const site = useSiteStore()
+const garage = computed(() => ({
+  brand: site.brand,
+  phoneTel: site.publicConfig?.phone_tel || '',
+  whatsappLink: site.publicConfig?.whatsapp_link || '#',
+  whatsappDisplay: site.publicConfig?.whatsapp_display || 'WhatsApp',
+}))
 
 const DONE = new Set(['COLLECTED', 'CANCELLED'])
 
@@ -130,28 +139,33 @@ onMounted(async () => {
       </section>
 
       <!-- Featured active job -->
-      <section v-if="featured" class="overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-black text-[#f7f3e8]">
-        <div class="grid gap-6 p-6 sm:grid-cols-[1.2fr_0.8fr] sm:items-end">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#e8c547]">Current vehicle</p>
-            <p class="font-display mt-2 text-3xl font-semibold">
-              {{ featured.vehicle_registration || 'Vehicle' }}
-            </p>
-            <p class="mt-1 text-sm text-white/55">{{ featured.vehicle_label || featured.job_card_number }}</p>
-            <p class="mt-4 text-base text-white/80">{{ featured.reported_issue }}</p>
-            <p class="mt-3 text-sm text-[#e8c547]">{{ friendlyStatus(featured.status) }}</p>
-          </div>
-          <div class="flex flex-col items-start gap-3 sm:items-end">
-            <StatusBadge :status="featured.status" />
-            <button
-              class="ab-btn ab-btn-primary !rounded-2xl"
-              type="button"
-              @click="router.push({ name: 'portal-job', params: { id: featured.id } })"
-            >
-              View job details
-            </button>
+      <section v-if="featured" class="space-y-4">
+        <div class="overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-black text-[#f7f3e8]">
+          <div class="grid gap-6 p-6 sm:grid-cols-[1.2fr_0.8fr] sm:items-end">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#e8c547]">Track your vehicle</p>
+              <p class="font-display mt-2 text-3xl font-semibold">
+                {{ featured.vehicle_registration || 'Vehicle' }}
+              </p>
+              <p class="mt-1 text-sm text-white/55">{{ featured.vehicle_label || featured.job_card_number }}</p>
+              <p class="mt-4 text-base text-white/80">{{ featured.reported_issue }}</p>
+              <p class="mt-3 text-sm text-[#e8c547]">
+                {{ featured.tracking?.current_stage_label || friendlyStatus(featured.status) }}
+              </p>
+            </div>
+            <div class="flex flex-col items-start gap-3 sm:items-end">
+              <StatusBadge :status="featured.status" />
+              <button
+                class="ab-btn ab-btn-primary !rounded-2xl"
+                type="button"
+                @click="router.push({ name: 'portal-job', params: { id: featured.id } })"
+              >
+                Open full tracker
+              </button>
+            </div>
           </div>
         </div>
+        <OrderTracker v-if="featured.tracking" :tracking="featured.tracking" compact />
       </section>
 
       <!-- Active list -->
@@ -178,11 +192,17 @@ onMounted(async () => {
                 {{ job.vehicle_registration }}
               </p>
               <p class="mt-1 truncate text-sm text-black/55">{{ job.reported_issue }}</p>
-              <p class="mt-2 text-xs font-medium text-[#b8962d]">{{ friendlyStatus(job.status) }}</p>
+              <p class="mt-2 text-xs font-medium text-[#b8962d]">
+                {{ job.tracking?.current_stage_label || friendlyStatus(job.status) }}
+                <span v-if="job.tracking" class="text-black/35"> · {{ job.tracking.percent_complete }}%</span>
+              </p>
+              <div v-if="job.tracking" class="mt-2 h-1.5 max-w-[12rem] overflow-hidden rounded-full bg-[#f0e8d4]">
+                <div class="h-full rounded-full bg-[#d4af37]" :style="{ width: `${job.tracking.percent_complete}%` }" />
+              </div>
             </div>
             <div class="shrink-0 text-right">
               <StatusBadge :status="job.status" />
-              <p class="mt-2 text-xs font-semibold text-black/40">Open →</p>
+              <p class="mt-2 text-xs font-semibold text-black/40">Track →</p>
             </div>
           </button>
         </div>

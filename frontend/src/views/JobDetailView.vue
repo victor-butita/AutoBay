@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import OrderTracker from '@/components/OrderTracker.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Part, PartReservation, Quotation, WorkOrder } from '@/types/api'
 
@@ -253,10 +254,17 @@ onMounted(() => void load())
                 · {{ job.vehicle_label }} · {{ job.customer_name }}
               </p>
             </div>
-            <StatusBadge :status="job.status" />
+            <div class="text-right">
+              <StatusBadge :status="job.status" />
+              <p v-if="job.tracking" class="mt-2 text-sm font-semibold text-[#b8962d]">
+                {{ job.tracking.current_stage_label }} · {{ job.tracking.percent_complete }}%
+              </p>
+            </div>
           </div>
         </div>
       </section>
+
+      <OrderTracker v-if="job.tracking" :tracking="job.tracking" />
 
       <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
 

@@ -113,6 +113,18 @@ onMounted(() => void loadBoard())
               <p class="mt-1 font-display text-lg font-semibold tracking-wide">{{ job.vehicle_registration }}</p>
               <p class="mt-1 text-sm text-black/55">{{ job.vehicle_label }}</p>
               <p class="mt-2 line-clamp-2 text-sm text-black/60">{{ job.reported_issue }}</p>
+              <div v-if="job.tracking" class="mt-3">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-semibold text-[#8a6d1d]">{{ job.tracking.current_stage_label }}</span>
+                  <span class="font-semibold text-black/45">{{ job.tracking.percent_complete }}%</span>
+                </div>
+                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f0e8d4]">
+                  <div
+                    class="h-full rounded-full bg-[#d4af37]"
+                    :style="{ width: `${job.tracking.percent_complete}%` }"
+                  />
+                </div>
+              </div>
               <p class="mt-3 text-xs text-black/45">{{ job.customer_name }}</p>
             </button>
 

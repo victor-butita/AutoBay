@@ -44,6 +44,26 @@ class StatusHistoryOut(ORMModel):
     created_at: datetime
 
 
+class TrackingStageOut(BaseModel):
+    code: str
+    label: str
+    description: str
+    state: str  # completed | current | upcoming | skipped
+    reached_at: Optional[datetime] = None
+
+
+class JobTrackingOut(BaseModel):
+    """Kilimall-style progress for a job card."""
+
+    current_stage_code: Optional[str] = None
+    current_stage_label: Optional[str] = None
+    percent_complete: int = 0
+    is_cancelled: bool = False
+    is_on_hold: bool = False
+    summary: str
+    stages: List[TrackingStageOut] = []
+
+
 class WorkOrderOut(ORMModel):
     id: int
     job_card_number: str
@@ -73,6 +93,7 @@ class WorkOrderOut(ORMModel):
     vehicle_label: Optional[str] = None
     advisor_name: Optional[str] = None
     status_history: List[StatusHistoryOut] = []
+    tracking: Optional[JobTrackingOut] = None
 
 
 class WorkOrderListOut(BaseModel):

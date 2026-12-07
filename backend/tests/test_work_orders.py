@@ -65,6 +65,11 @@ def test_reception_and_status_flow() -> None:
     body = reception.json()
     assert body["status"] == "INSPECTION_PENDING"
     assert body["job_card_number"].startswith("JC-")
+    tracking = body["tracking"]
+    assert tracking["current_stage_code"] == "received"
+    assert tracking["percent_complete"] == 0
+    assert len(tracking["stages"]) == 7
+    assert tracking["stages"][0]["state"] == "current"
 
     moved = client.patch(
         f"/api/v1/work-orders/{body['id']}/status",
@@ -72,8 +77,19 @@ def test_reception_and_status_flow() -> None:
         json={"status": "DIAGNOSIS_IN_PROGRESS", "reason": "Technician assigned"},
     )
     assert moved.status_code == 200, moved.text
-    assert moved.json()["status"] == "DIAGNOSIS_IN_PROGRESS"
+    moved_body = moved.json()
+    assert moved_body["status"] == "DIAGNOSIS_IN_PROGRESS"
+    assert moved_body["tracking"]["current_stage_code"] == "diagnosis"
+    assert moved_body["tracking"]["stages"][0]["state"] == "completed"
+    assert moved_body["tracking"]["stages"][1]["state"] == "current"
+    assert moved_body["tracking"]["percent_complete"] > 0
 
     board = client.get("/api/v1/work-orders/board", headers=headers)
     assert board.status_code == 200
     assert "DIAGNOSIS_IN_PROGRESS" in board.json()["columns"]
+    board_job = next(
+        job
+        for job in board.json()["columns"]["DIAGNOSIS_IN_PROGRESS"]
+        if job["id"] == body["id"]
+    )
+    assert board_job["tracking"]["current_stage_label"] == "Diagnosis"
