@@ -230,6 +230,9 @@ async function onLogoSelected(event: Event) {
 }
 
 function addOffer() {
+  const start = new Date()
+  const end = new Date()
+  end.setDate(end.getDate() + 14)
   publicForm.offers.push({
     id: `offer-${Date.now()}`,
     title: 'New offer',
@@ -238,6 +241,9 @@ function addOffer() {
     code: '',
     active: true,
     highlight: false,
+    starts_at: start.toISOString().slice(0, 10),
+    ends_at: end.toISOString().slice(0, 10),
+    hide_days_after_end: 2,
   })
 }
 
@@ -462,7 +468,10 @@ onMounted(() => void load())
       </form>
 
       <form v-else-if="tab === 'offers'" class="space-y-4" @submit.prevent="savePublic">
-        <div class="flex justify-end">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-black/55">
+            Set start/end dates for a live countdown. After expiry the offer shows as Closed, then hides after the grace days.
+          </p>
           <button class="ab-btn ab-btn-primary !rounded-2xl" type="button" @click="addOffer">Add offer</button>
         </div>
         <article
@@ -490,7 +499,27 @@ onMounted(() => void load())
             <label class="flex items-center gap-2 text-sm"><input v-model="offer.active" type="checkbox" /> Active</label>
             <label class="flex items-center gap-2 text-sm"><input v-model="offer.highlight" type="checkbox" /> Highlight</label>
           </div>
-          <button class="ab-btn ab-btn-ghost !rounded-xl justify-self-start" type="button" @click="removeOffer(idx)">
+          <div>
+            <label class="ab-label">Starts</label>
+            <input v-model="offer.starts_at" class="ab-input" type="date" />
+          </div>
+          <div>
+            <label class="ab-label">Expires</label>
+            <input v-model="offer.ends_at" class="ab-input" type="date" />
+          </div>
+          <div>
+            <label class="ab-label">Hide days after expiry</label>
+            <input
+              v-model.number="offer.hide_days_after_end"
+              class="ab-input"
+              type="number"
+              min="0"
+              max="30"
+              placeholder="2"
+            />
+            <p class="mt-1 text-xs text-black/40">Shows as Closed during this window, then disappears from the landing page.</p>
+          </div>
+          <button class="ab-btn ab-btn-ghost !rounded-xl justify-self-start sm:self-end" type="button" @click="removeOffer(idx)">
             Remove offer
           </button>
         </article>

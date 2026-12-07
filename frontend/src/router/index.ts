@@ -41,74 +41,93 @@ const router = createRouter({
           component: () => import('@/views/DashboardView.vue'),
         },
         {
+          path: 'profile',
+          name: 'staff-profile',
+          component: () => import('@/views/StaffProfileView.vue'),
+        },
+        {
           path: 'reception',
           name: 'reception',
           component: () => import('@/views/ReceptionView.vue'),
+          meta: { anyOf: ['work_orders.create'] },
         },
         {
           path: 'queues',
           name: 'queues',
           component: () => import('@/views/QueuesView.vue'),
+          meta: { anyOf: ['appointments.read', 'appointments.update'] },
         },
         {
           path: 'workshop',
           name: 'workshop',
           component: () => import('@/views/WorkshopView.vue'),
+          meta: { anyOf: ['work_orders.read'] },
         },
         {
           path: 'jobs',
           name: 'jobs',
           component: () => import('@/views/JobsView.vue'),
+          meta: { anyOf: ['work_orders.read'] },
         },
         {
           path: 'jobs/:id',
           name: 'job-detail',
           component: () => import('@/views/JobDetailView.vue'),
+          meta: { anyOf: ['work_orders.read'] },
         },
         {
           path: 'customers',
           name: 'customers',
           component: () => import('@/views/CustomersView.vue'),
+          meta: { anyOf: ['customers.read'] },
         },
         {
           path: 'customers/:id',
           name: 'customer-detail',
           component: () => import('@/views/CustomerDetailView.vue'),
+          meta: { anyOf: ['customers.read'] },
         },
         {
           path: 'vehicles',
           name: 'vehicles',
           component: () => import('@/views/VehiclesView.vue'),
+          meta: { anyOf: ['vehicles.read'] },
         },
         {
           path: 'inventory',
           name: 'inventory',
           component: () => import('@/views/InventoryView.vue'),
+          meta: { anyOf: ['inventory.read'] },
         },
         {
           path: 'procurement',
           name: 'procurement',
           component: () => import('@/views/ProcurementView.vue'),
+          meta: { anyOf: ['procurement.read'] },
         },
         {
           path: 'billing',
           name: 'billing',
           component: () => import('@/views/BillingView.vue'),
+          meta: { anyOf: ['invoices.read', 'payments.create'] },
         },
         {
           path: 'analytics',
           name: 'analytics',
           component: () => import('@/views/AnalyticsView.vue'),
+          meta: { anyOf: ['analytics.read'] },
         },
         {
           path: 'users',
           name: 'users-admin',
           component: () => import('@/views/UsersAdminView.vue'),
+          meta: { anyOf: ['staff.read', 'roles.manage'] },
         },
         {
           path: 'site',
           name: 'site-control',
           component: () => import('@/views/SiteControlView.vue'),
+          meta: { anyOf: ['site.manage'] },
         },
       ],
     },
@@ -218,6 +237,10 @@ router.beforeEach(async (to) => {
       }
       if (to.name === 'login') {
         if (auth.isStaff) return { name: 'dashboard' }
+        const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : null
+        if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+          return redirect
+        }
         return { name: 'portal-home' }
       }
     }
@@ -242,6 +265,11 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.portalOnly && auth.isStaff) {
+    return { name: 'dashboard' }
+  }
+
+  const required = to.meta.anyOf as string[] | undefined
+  if (required?.length && !required.some((code) => auth.hasPermission(code))) {
     return { name: 'dashboard' }
   }
 

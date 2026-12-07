@@ -27,7 +27,15 @@ export interface OfferRow {
   code?: string | null
   active: boolean
   highlight: boolean
+  /** ISO date/datetime — offer goes live */
+  starts_at?: string | null
+  /** ISO date/datetime — offer expires */
+  ends_at?: string | null
+  /** Keep showing as Closed for N days after ends_at, then hide */
+  hide_days_after_end?: number
 }
+
+export type OfferLifecycle = 'draft' | 'upcoming' | 'live' | 'closed' | 'hidden'
 
 export interface IntentRow {
   title: string

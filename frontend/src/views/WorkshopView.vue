@@ -70,25 +70,25 @@ onMounted(() => void loadBoard())
     <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#b8962d]">Workshop management</p>
-        <h1 class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">Bay board</h1>
+        <h1 class="font-display mt-1 text-2xl font-semibold text-black sm:text-4xl">Bay board</h1>
         <p class="mt-2 text-sm text-black/55">
           {{ loading ? 'Loading…' : `${totalOnFloor} active jobs across the floor` }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button class="ab-btn ab-btn-ghost" type="button" @click="loadBoard">Refresh</button>
-        <RouterLink class="ab-btn ab-btn-primary" :to="{ name: 'reception' }">+ Add job</RouterLink>
+        <button class="ab-btn ab-btn-ghost !px-3 !py-2" type="button" @click="loadBoard">Refresh</button>
+        <RouterLink class="ab-btn ab-btn-primary !px-3 !py-2" :to="{ name: 'reception' }">+ Add job</RouterLink>
       </div>
     </section>
 
     <p v-if="error" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
 
-    <div class="-mx-1 overflow-x-auto pb-2">
-      <div class="flex min-w-max gap-4 px-1">
+    <div class="-mx-3 overflow-x-auto overscroll-x-contain pb-2 sm:-mx-1" style="-webkit-overflow-scrolling: touch">
+      <div class="flex min-w-max gap-3 px-3 sm:gap-4 sm:px-1">
         <section
           v-for="col in boardColumns"
           :key="col.key"
-          class="w-[300px] shrink-0 overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white shadow-[0_14px_28px_-24px_rgba(26,26,26,0.16)]"
+          class="w-[min(86vw,300px)] shrink-0 overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white shadow-[0_14px_28px_-24px_rgba(26,26,26,0.16)] sm:w-[300px]"
         >
           <div class="flex items-center justify-between border-b px-4 py-3" :class="col.header">
             <h2 class="font-display text-lg font-semibold">{{ col.title }}</h2>

@@ -8,6 +8,7 @@ from app.api.v1 import (
     customers,
     inventory,
     portal,
+    push,
     quotations,
     roles,
     site,
@@ -30,3 +31,4 @@ api_router.include_router(inventory.router)
 api_router.include_router(billing.router)
 api_router.include_router(analytics.router)
 api_router.include_router(portal.router)
+api_router.include_router(push.router)

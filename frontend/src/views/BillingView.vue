@@ -581,32 +581,34 @@ onBeforeUnmount(() => stopPoll())
     <header class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
       <div>
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Counter</p>
-        <h1 class="font-display text-3xl font-semibold tracking-tight text-black">POS</h1>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+        <h1 class="font-display text-2xl font-semibold tracking-tight text-black sm:text-3xl">POS</h1>
+        <div class="mt-3 flex gap-1.5 overflow-x-auto text-[0.65rem] font-semibold sm:flex-wrap sm:gap-2 sm:text-xs">
           <span
             v-for="(label, idx) in ['Lookup', 'Cart', 'Tender', 'Done']"
             :key="label"
-            class="rounded-full px-3 py-1"
+            class="shrink-0 rounded-full px-2.5 py-1 sm:px-3"
             :class="stepIndex >= idx ? 'bg-[#d4af37] text-black' : 'bg-[#f7f3e8] text-black/45'"
           >
             {{ idx + 1 }}. {{ label }}
           </span>
         </div>
       </div>
-      <form class="flex w-full max-w-2xl gap-2" @submit.prevent="lookup()">
+      <form class="flex w-full max-w-2xl flex-col gap-2 sm:flex-row" @submit.prevent="lookup()">
         <input
           v-model="search"
-          class="ab-input !rounded-2xl !py-3.5 font-display text-lg tracking-wide"
-          placeholder="Scan plate / job card / phone…"
+          class="ab-input !rounded-2xl !py-3 font-display text-base tracking-wide sm:!py-3.5 sm:text-lg"
+          placeholder="Plate / job card / phone…"
           autofocus
           autocomplete="off"
         />
-        <button class="ab-btn ab-btn-primary !rounded-2xl !px-6" type="submit" :disabled="searching">
-          {{ searching ? '…' : 'Find' }}
-        </button>
-        <button v-if="stage !== 'idle'" class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="resetSale">
-          New
-        </button>
+        <div class="flex gap-2">
+          <button class="ab-btn ab-btn-primary flex-1 !rounded-2xl !px-6 sm:flex-none" type="submit" :disabled="searching">
+            {{ searching ? '…' : 'Find' }}
+          </button>
+          <button v-if="stage !== 'idle'" class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="resetSale">
+            New
+          </button>
+        </div>
       </form>
     </header>
 
@@ -766,7 +768,7 @@ onBeforeUnmount(() => stopPoll())
       </div>
 
       <!-- Tender rail — always visible -->
-      <aside class="space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <aside class="space-y-4 xl:sticky xl:top-[4.5rem] xl:self-start">
         <article class="ab-panel overflow-hidden">
           <div class="bg-black px-5 py-5 text-[#f7f3e8]">
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#e8c547]">
@@ -937,8 +939,8 @@ onBeforeUnmount(() => stopPoll())
               <button class="ab-btn ab-btn-ghost w-full !rounded-2xl" type="button" @click="onDownloadPdf('invoice')">
                 Download invoice PDF
               </button>
-              <button class="ab-btn ab-btn-primary w-full !rounded-2xl !py-3.5 bg-black text-[#e8c547] hover:bg-black/90" type="button" @click="resetSale">
-                Next sale
+              <button class="w-full !rounded-2xl !py-3.5 font-semibold bg-black text-[#e8c547] hover:bg-black/90 transition rounded-2xl py-3.5 text-sm" type="button" @click="resetSale">
+                ↻ Next sale
               </button>
             </div>
           </div>

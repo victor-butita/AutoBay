@@ -32,6 +32,11 @@ class OfferRow(BaseModel):
     code: Optional[str] = None
     active: bool = True
     highlight: bool = False
+    # ISO date or datetime (YYYY-MM-DD or full ISO). Empty = no schedule.
+    starts_at: Optional[str] = None
+    ends_at: Optional[str] = None
+    # After expiry, keep showing as Closed for N days, then hide from public.
+    hide_days_after_end: int = Field(default=2, ge=0, le=30)
 
 
 class IntentRow(BaseModel):

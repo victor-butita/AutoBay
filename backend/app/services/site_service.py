@@ -125,6 +125,9 @@ DEFAULT_PUBLIC: Dict[str, Any] = {
             "code": "WELCOME10",
             "active": True,
             "highlight": True,
+            "starts_at": None,
+            "ends_at": None,
+            "hide_days_after_end": 2,
         }
     ],
     "intents": [

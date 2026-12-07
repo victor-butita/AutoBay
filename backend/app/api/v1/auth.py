@@ -17,6 +17,7 @@ from app.schemas.auth import (
     RefreshRequest,
     RegisterCustomerRequest,
     ResetPasswordRequest,
+    StaffProfileUpdate,
     TokenResponse,
     UserMeOut,
 )
@@ -80,18 +81,35 @@ def logout(payload: RefreshRequest, db: Session = Depends(get_db)) -> MessageOut
     return MessageOut(message="Logged out")
 
 
+def _me_out(user: User) -> UserMeOut:
+    return UserMeOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        is_active=user.is_active,
+        is_staff=user.is_staff,
+        roles=user.role_codes(),
+        permissions=sorted(user.permission_codes()),
+    )
+
+
 @router.get("/me", response_model=UserMeOut)
 def me(current_user: User = Depends(get_current_user)) -> UserMeOut:
-    return UserMeOut(
-        id=current_user.id,
-        email=current_user.email,
-        full_name=current_user.full_name,
-        phone=current_user.phone,
-        is_active=current_user.is_active,
-        is_staff=current_user.is_staff,
-        roles=current_user.role_codes(),
-        permissions=sorted(current_user.permission_codes()),
-    )
+    return _me_out(current_user)
+
+
+@router.patch("/me", response_model=UserMeOut)
+def update_me(
+    payload: StaffProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserMeOut:
+    data = payload.model_dump(exclude_unset=True)
+    auth_service.update_own_profile(db, current_user, data)
+    db.commit()
+    db.refresh(current_user)
+    return _me_out(current_user)
 
 
 @router.post("/forgot-password", response_model=ForgotPasswordOut)

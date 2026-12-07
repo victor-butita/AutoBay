@@ -236,6 +236,28 @@ def change_password(db: Session, user: User, payload: PasswordChangeRequest) -> 
     db.flush()
 
 
+def update_own_profile(db: Session, user: User, data: dict) -> User:
+    if "full_name" in data and data["full_name"] is not None:
+        user.full_name = str(data["full_name"]).strip()
+    if "phone" in data:
+        cleaned = (str(data["phone"]).strip() if data["phone"] is not None else "") or None
+        if cleaned:
+            existing = db.scalar(select(User).where(User.phone == cleaned, User.id != user.id))
+            if existing:
+                raise ConflictError("Phone number already in use")
+        user.phone = cleaned
+    write_audit(
+        db,
+        action="auth.profile_updated",
+        actor_user_id=user.id,
+        entity_type="user",
+        entity_id=str(user.id),
+        summary="Staff updated own profile",
+    )
+    db.flush()
+    return user
+
+
 def portal_profile_out(user: User, customer: Customer) -> PortalProfileOut:
     return PortalProfileOut(
         user_id=user.id,

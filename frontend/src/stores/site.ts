@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { isPublicOfferVisible } from '@/lib/offers'
 import type { PublicSiteConfig, SiteSettingsAdmin } from '@/types/site'
 
 export const useSiteStore = defineStore('site', () => {
@@ -11,7 +12,9 @@ export const useSiteStore = defineStore('site', () => {
 
   const brand = computed(() => publicConfig.value?.brand || 'AutoBay')
   const logoUrl = computed(() => publicConfig.value?.logo_url || null)
-  const activeOffers = computed(() => (publicConfig.value?.offers || []).filter((o) => o.active))
+  const activeOffers = computed(() =>
+    (publicConfig.value?.offers || []).filter((o) => isPublicOfferVisible(o)),
+  )
 
   async function fetchPublic() {
     loading.value = true

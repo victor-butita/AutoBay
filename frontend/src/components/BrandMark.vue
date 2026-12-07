@@ -8,8 +8,9 @@ const props = withDefaults(
     size?: 'sm' | 'md' | 'lg'
     showText?: boolean
     subtitle?: string | null
+    tone?: 'dark' | 'light'
   }>(),
-  { size: 'md', showText: true, subtitle: null },
+  { size: 'md', showText: true, subtitle: null, tone: 'dark' },
 )
 
 const site = useSiteStore()
@@ -38,9 +39,24 @@ const initials = computed(() => {
       <span v-else>{{ initials }}</span>
     </div>
     <div v-if="showText">
-      <p class="font-display text-lg font-semibold leading-tight tracking-tight text-black">{{ site.brand }}</p>
-      <p v-if="subtitle !== null" class="text-xs font-medium text-[#b8962d]">{{ subtitle }}</p>
-      <p v-else-if="site.publicConfig?.tagline" class="text-xs font-medium text-[#b8962d]">
+      <p
+        class="font-display text-lg font-semibold leading-tight tracking-tight"
+        :class="tone === 'light' ? 'text-[#f7f3e8]' : 'text-black'"
+      >
+        {{ site.brand }}
+      </p>
+      <p
+        v-if="subtitle !== null"
+        class="text-xs font-medium"
+        :class="tone === 'light' ? 'text-[#e8c547]/85' : 'text-[#b8962d]'"
+      >
+        {{ subtitle }}
+      </p>
+      <p
+        v-else-if="site.publicConfig?.tagline"
+        class="text-xs font-medium"
+        :class="tone === 'light' ? 'text-[#e8c547]/85' : 'text-[#b8962d]'"
+      >
         {{ site.publicConfig.tagline }}
       </p>
     </div>

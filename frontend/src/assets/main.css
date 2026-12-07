@@ -46,6 +46,11 @@
   body,
   #app {
     min-height: 100%;
+    min-height: 100dvh;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -55,6 +60,7 @@
     background:
       radial-gradient(900px 420px at 92% -12%, rgba(212, 175, 55, 0.08), transparent 55%),
       #fcfbf8;
+    overflow-x: hidden;
   }
 
   a {
@@ -229,15 +235,20 @@
 
   .ab-kpi-icon {
     display: inline-flex;
-    height: 2.5rem;
-    width: 2.5rem;
+    height: 3.25rem;
+    width: 3.25rem;
     align-items: center;
     justify-content: center;
-    border-radius: 0.9rem;
+    border-radius: 1rem;
     background: #f7f3e8;
-    color: #b8962d;
+    color: #8a6d1d;
     border: 1px solid #e8dfc4;
-    font-size: 0.95rem;
+    flex-shrink: 0;
+  }
+
+  .ab-kpi-icon svg {
+    width: 1.45rem;
+    height: 1.45rem;
   }
 }
 
@@ -258,4 +269,26 @@
   border-radius: 999px;
   background: #1a3a1f;
   box-shadow: 0 0 0 3px rgba(26, 58, 31, 0.15);
+}
+
+@keyframes ab-drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ab-drawer-in {
+  animation: ab-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile-first table cards fallback helper */
+@media (max-width: 639px) {
+  .ab-table-wrap {
+    margin-inline: -0.25rem;
+  }
 }

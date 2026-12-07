@@ -41,3 +41,20 @@ def test_analytics_bundle_and_audit_logs() -> None:
     assert payload["total"] >= 1
     assert payload["items"]
     assert "action" in payload["items"][0]
+
+    assert "series" in body
+    assert "staff" in body
+    assert "invoices" in body
+    assert "payments" in body
+
+    detail = client.get(f"/api/v1/audit-logs/{payload['items'][0]['id']}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["id"] == payload["items"][0]["id"]
+
+    finance_csv = client.get("/api/v1/analytics/export/finance.csv", params={"days": 7}, headers=headers)
+    assert finance_csv.status_code == 200
+    assert "invoice" in finance_csv.text.splitlines()[0] or "section" in finance_csv.text
+
+    staff_csv = client.get("/api/v1/analytics/export/staff.csv", params={"days": 7}, headers=headers)
+    assert staff_csv.status_code == 200
+    assert "full_name" in staff_csv.text

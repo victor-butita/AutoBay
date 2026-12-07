@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 
+import PwaInstallPrompt from '@/components/PwaInstallPrompt.vue'
 import { useSiteStore } from '@/stores/site'
 
 const site = useSiteStore()
@@ -14,4 +15,5 @@ onMounted(() => {
 
 <template>
   <RouterView />
+  <PwaInstallPrompt />
 </template>

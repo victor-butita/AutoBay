@@ -12,6 +12,7 @@ from app.models.inventory import (
     StockMovement,
     Supplier,
 )
+from app.models.push import PushSubscription
 from app.models.quotation import Quotation, QuotationApproval, QuotationItem
 from app.models.role import Permission, Role, role_permissions, user_roles
 from app.models.site import SiteSettings
@@ -36,6 +37,7 @@ __all__ = [
     "Permission",
     "PurchaseOrder",
     "PurchaseOrderItem",
+    "PushSubscription",
     "Quotation",
     "QuotationApproval",
     "QuotationItem",

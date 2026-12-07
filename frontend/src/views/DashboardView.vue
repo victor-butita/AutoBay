@@ -117,46 +117,63 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <article class="ab-panel ab-fade-up p-5">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Total customers</p>
-            <p class="font-display mt-3 text-4xl font-semibold text-black">{{ loading ? '—' : customerTotal }}</p>
-          </div>
-          <span class="ab-kpi-icon">👥</span>
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article class="ab-panel ab-fade-up flex items-center gap-4 p-4 sm:p-5">
+        <span class="ab-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Customers</p>
+          <p class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">{{ loading ? '—' : customerTotal }}</p>
         </div>
       </article>
-      <article class="ab-panel ab-fade-up ab-fade-up-delay-1 p-5">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Active jobs</p>
-            <p class="font-display mt-3 text-4xl font-semibold text-black">{{ loading ? '—' : activeJobs }}</p>
-          </div>
-          <span class="ab-kpi-icon">⚙</span>
+      <article class="ab-panel ab-fade-up ab-fade-up-delay-1 flex items-center gap-4 p-4 sm:p-5">
+        <span class="ab-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Active jobs</p>
+          <p class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">{{ loading ? '—' : activeJobs }}</p>
         </div>
       </article>
-      <article class="ab-panel ab-fade-up ab-fade-up-delay-2 p-5">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Vehicles</p>
-            <p class="font-display mt-3 text-4xl font-semibold text-black">{{ loading ? '—' : vehicleTotal }}</p>
-          </div>
-          <span class="ab-kpi-icon">🚗</span>
+      <article class="ab-panel ab-fade-up ab-fade-up-delay-2 flex items-center gap-4 p-4 sm:p-5">
+        <span class="ab-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M5 17h14v-5H5v5z" />
+            <path d="M7 12V9l3-3h4l3 3v3" />
+            <circle cx="8.5" cy="17" r="1.5" />
+            <circle cx="15.5" cy="17" r="1.5" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Vehicles</p>
+          <p class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">{{ loading ? '—' : vehicleTotal }}</p>
         </div>
       </article>
-      <article class="ab-panel ab-fade-up ab-fade-up-delay-3 p-5">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Collected (30d)</p>
-            <p class="font-display mt-3 text-4xl font-semibold text-black">
-              {{ loading || collectedPeriod == null ? '—' : `KES ${money(collectedPeriod)}` }}
-            </p>
-            <p class="mt-1 text-xs text-black/40">
-              AR {{ outstandingAr == null ? '—' : `KES ${money(outstandingAr)}` }}
-            </p>
-          </div>
-          <span class="ab-kpi-icon">KES</span>
+      <article class="ab-panel ab-fade-up ab-fade-up-delay-3 flex items-center gap-4 p-4 sm:p-5">
+        <span class="ab-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="6" width="18" height="12" rx="2" />
+            <path d="M3 10h18" />
+            <path d="M8 15h4" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Collected (30d)</p>
+          <p class="font-display mt-1 text-2xl font-semibold text-black sm:text-3xl">
+            {{ loading || collectedPeriod == null ? '—' : `KES ${money(collectedPeriod)}` }}
+          </p>
+          <p class="mt-0.5 text-xs text-black/40">
+            AR {{ outstandingAr == null ? '—' : `KES ${money(outstandingAr)}` }}
+          </p>
         </div>
       </article>
     </section>

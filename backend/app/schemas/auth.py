@@ -81,3 +81,8 @@ class UserMeOut(BaseModel):
     is_staff: bool
     roles: List[str]
     permissions: List[str]
+
+
+class StaffProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=30)

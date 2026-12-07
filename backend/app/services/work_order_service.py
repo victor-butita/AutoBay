@@ -463,6 +463,13 @@ def update_status(
         summary=f"{order.job_card_number}: {previous} → {new_status}",
     )
     db.flush()
+    if new_status == "READY_FOR_COLLECTION" and previous != "READY_FOR_COLLECTION":
+        try:
+            from app.services import push_service
+
+            push_service.notify_ready_for_collection(db, order)
+        except Exception:  # noqa: BLE001 — never block status updates on push failures
+            pass
     return _to_out(get_work_order(db, order.id), include_history=True)
 
 

@@ -71,6 +71,7 @@ class AuditLogOut(ORMModel):
     id: int
     actor_user_id: Optional[int] = None
     actor_name: Optional[str] = None
+    actor_email: Optional[str] = None
     action: str
     entity_type: Optional[str] = None
     entity_id: Optional[str] = None
@@ -82,6 +83,54 @@ class AuditLogOut(ORMModel):
 class AuditLogListOut(BaseModel):
     items: List[AuditLogOut]
     total: int
+    page: int = 1
+    page_size: int = 50
+
+
+class DaySeriesPoint(BaseModel):
+    date: str
+    invoiced: Decimal
+    collected: Decimal
+    jobs_opened: int
+
+
+class StaffReportRow(BaseModel):
+    user_id: int
+    full_name: str
+    email: str
+    roles: List[str] = []
+    jobs_advised: int = 0
+    jobs_collected: int = 0
+    invoices_created: int = 0
+    payments_received_count: int = 0
+    payments_received_amount: Decimal = Decimal("0.00")
+    audit_actions: int = 0
+
+
+class InvoiceReportRow(BaseModel):
+    id: int
+    invoice_number: str
+    customer_name: Optional[str] = None
+    job_card_number: Optional[str] = None
+    vehicle_registration: Optional[str] = None
+    status: str
+    total: Decimal
+    amount_paid: Decimal
+    balance_due: Decimal
+    issued_at: datetime
+    created_by_name: Optional[str] = None
+
+
+class PaymentReportRow(BaseModel):
+    id: int
+    invoice_number: Optional[str] = None
+    method: str
+    status: str
+    amount: Decimal
+    reference: Optional[str] = None
+    received_by_name: Optional[str] = None
+    verified_at: Optional[datetime] = None
+    created_at: datetime
 
 
 class AnalyticsBundle(BaseModel):
@@ -89,3 +138,8 @@ class AnalyticsBundle(BaseModel):
     operations: OperationsSnapshot
     financial: FinancialSnapshot
     inventory: InventorySnapshot
+    series: List[DaySeriesPoint] = []
+    staff: List[StaffReportRow] = []
+    payments_by_method: List[NamedAmount] = []
+    invoices: List[InvoiceReportRow] = []
+    payments: List[PaymentReportRow] = []
