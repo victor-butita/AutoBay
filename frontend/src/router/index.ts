@@ -105,6 +105,11 @@ const router = createRouter({
           name: 'users-admin',
           component: () => import('@/views/UsersAdminView.vue'),
         },
+        {
+          path: 'site',
+          name: 'site-control',
+          component: () => import('@/views/SiteControlView.vue'),
+        },
       ],
     },
     {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { garage } from '@/content/garage'
+import BrandMark from '@/components/BrandMark.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteStore } from '@/stores/site'
 
 const auth = useAuthStore()
+const site = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -17,6 +19,7 @@ const nav = [
 ] as const
 
 const activeName = computed(() => String(route.name ?? ''))
+const garage = computed(() => site.publicConfig)
 
 function isActive(match: readonly string[]) {
   return match.includes(activeName.value)
@@ -26,6 +29,10 @@ async function onLogout() {
   await auth.logout()
   await router.push({ name: 'landing' })
 }
+
+onMounted(() => {
+  if (!site.publicConfig) void site.fetchPublic().catch(() => undefined)
+})
 </script>
 
 <template>
@@ -34,14 +41,8 @@ async function onLogout() {
 
     <header class="sticky top-0 z-30 border-b border-[#e8dfc4]/90 bg-white/90 backdrop-blur-md">
       <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <RouterLink class="flex items-center gap-3" :to="{ name: 'portal-home' }">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black">
-            AB
-          </div>
-          <div>
-            <p class="font-display text-lg font-semibold leading-tight text-black">{{ garage.brand }}</p>
-            <p class="text-xs text-[#b8962d]">{{ garage.name }}</p>
-          </div>
+        <RouterLink :to="{ name: 'portal-home' }">
+          <BrandMark :subtitle="garage?.name || null" />
         </RouterLink>
 
         <nav class="hidden items-center gap-1 md:flex">
@@ -69,7 +70,6 @@ async function onLogout() {
         </div>
       </div>
 
-      <!-- Mobile nav -->
       <nav class="flex gap-1 overflow-x-auto border-t border-[#efe6cf] px-4 py-2 md:hidden">
         <RouterLink
           v-for="item in nav"
@@ -95,12 +95,32 @@ async function onLogout() {
       <div class="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <p class="font-semibold text-black">Need help?</p>
-          <p class="text-black/50">{{ garage.address }}</p>
+          <p class="text-black/50">{{ garage?.address }}</p>
         </div>
         <div class="flex flex-wrap gap-3">
-          <a class="font-semibold text-[#b8962d] hover:text-black" :href="`tel:${garage.phoneTel}`">{{ garage.phoneDisplay }}</a>
-          <a class="font-semibold text-black/60 hover:text-black" :href="garage.whatsappLink" target="_blank" rel="noopener">WhatsApp</a>
-          <a class="font-semibold text-black/60 hover:text-black" :href="`mailto:${garage.email}`">Email</a>
+          <a
+            v-if="garage"
+            class="font-semibold text-[#b8962d] hover:text-black"
+            :href="`tel:${garage.phone_tel}`"
+          >
+            {{ garage.phone_display }}
+          </a>
+          <a
+            v-if="garage"
+            class="font-semibold text-black/60 hover:text-black"
+            :href="garage.whatsapp_link"
+            target="_blank"
+            rel="noopener"
+          >
+            WhatsApp
+          </a>
+          <a
+            v-if="garage"
+            class="font-semibold text-black/60 hover:text-black"
+            :href="`mailto:${garage.email}`"
+          >
+            Email
+          </a>
         </div>
       </div>
     </footer>

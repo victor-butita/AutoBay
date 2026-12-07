@@ -1,0 +1,475 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+
+import { getErrorMessage, http } from '@/api/http'
+import type { EmailSettings, PublicSiteConfig, SiteSettingsAdmin } from '@/types/site'
+import { useSiteStore } from '@/stores/site'
+
+const site = useSiteStore()
+const tab = ref<'branding' | 'copy' | 'offers' | 'email'>('branding')
+const loading = ref(true)
+const saving = ref(false)
+const uploading = ref(false)
+const error = ref<string | null>(null)
+const notice = ref<string | null>(null)
+
+const publicForm = reactive<PublicSiteConfig>({
+  brand: 'AutoBay',
+  tagline: '',
+  name: '',
+  city: '',
+  area: '',
+  address: '',
+  phone_display: '',
+  phone_tel: '',
+  whatsapp_display: '',
+  whatsapp_link: '',
+  email: '',
+  logo_url: null,
+  hero_headline: '',
+  hero_primary_cta: '',
+  hero_secondary_cta: '',
+  section_start_title: '',
+  section_start_copy: '',
+  section_services_title: '',
+  section_contact_note: '',
+  hours: [],
+  services: [],
+  proof: [],
+  slides: [],
+  offers: [],
+  intents: [],
+})
+
+const emailForm = reactive<EmailSettings & { password: string; clear_password: boolean }>({
+  enabled: false,
+  host: '',
+  port: 587,
+  username: '',
+  from_name: '',
+  from_address: '',
+  use_tls: true,
+  password_set: false,
+  password: '',
+  clear_password: false,
+})
+
+function applyAdmin(data: SiteSettingsAdmin) {
+  Object.assign(publicForm, structuredClone(data.public))
+  Object.assign(emailForm, {
+    ...data.email,
+    password: '',
+    clear_password: false,
+    host: data.email.host || '',
+    username: data.email.username || '',
+    from_name: data.email.from_name || '',
+    from_address: data.email.from_address || '',
+    port: data.email.port || 587,
+  })
+  site.publicConfig = data.public
+}
+
+async function load() {
+  loading.value = true
+  error.value = null
+  try {
+    const data = await site.fetchAdmin()
+    applyAdmin(data)
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to load site settings')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function savePublic() {
+  saving.value = true
+  error.value = null
+  notice.value = null
+  try {
+    const { data } = await http.put<SiteSettingsAdmin>('/site/settings', {
+      public: publicForm,
+    })
+    applyAdmin(data)
+    notice.value = 'Site content saved'
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to save site settings')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveEmail() {
+  saving.value = true
+  error.value = null
+  notice.value = null
+  try {
+    const { data } = await http.put<SiteSettingsAdmin>('/site/settings', {
+      email: {
+        enabled: emailForm.enabled,
+        host: emailForm.host || null,
+        port: emailForm.port ? Number(emailForm.port) : null,
+        username: emailForm.username || null,
+        from_name: emailForm.from_name || null,
+        from_address: emailForm.from_address || null,
+        use_tls: emailForm.use_tls,
+        password: emailForm.password || null,
+        clear_password: emailForm.clear_password,
+      },
+    })
+    applyAdmin(data)
+    notice.value = 'Email settings saved'
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to save email settings')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function onLogoSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  uploading.value = true
+  error.value = null
+  notice.value = null
+  try {
+    const body = new FormData()
+    body.append('file', file)
+    const { data } = await http.post<{ logo_url: string; public: PublicSiteConfig }>('/site/logo', body)
+    publicForm.logo_url = data.logo_url
+    site.publicConfig = data.public
+    notice.value = 'Logo updated'
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to upload logo')
+  } finally {
+    uploading.value = false
+    input.value = ''
+  }
+}
+
+function addOffer() {
+  publicForm.offers.push({
+    id: `offer-${Date.now()}`,
+    title: 'New offer',
+    description: '',
+    discount_label: '10% off',
+    code: '',
+    active: true,
+    highlight: false,
+  })
+}
+
+function removeOffer(index: number) {
+  publicForm.offers.splice(index, 1)
+}
+
+function addHour() {
+  publicForm.hours.push({ day: 'Day', time: 'Hours' })
+}
+
+function addService() {
+  publicForm.services.push({ title: 'Service', summary: 'Description' })
+}
+
+function addSlide() {
+  publicForm.slides.push({ src: '', alt: '', caption: '' })
+}
+
+function addProof() {
+  publicForm.proof.push({ label: 'Label', value: 'Value' })
+}
+
+onMounted(() => void load())
+</script>
+
+<template>
+  <div class="space-y-6">
+    <section class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#b8962d]">Website control</p>
+        <h1 class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">Site settings</h1>
+        <p class="mt-2 max-w-2xl text-sm text-black/55">
+          Branding, landing copy, offers/discounts, and outbound email — changes apply to the public site.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-for="item in [
+            ['branding', 'Branding'],
+            ['copy', 'Copy & media'],
+            ['offers', 'Offers'],
+            ['email', 'Email'],
+          ] as const"
+          :key="item[0]"
+          class="ab-btn !rounded-2xl"
+          :class="tab === item[0] ? 'ab-btn-primary' : 'ab-btn-ghost'"
+          type="button"
+          @click="tab = item[0]"
+        >
+          {{ item[1] }}
+        </button>
+      </div>
+    </section>
+
+    <p v-if="error" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
+    <p v-if="notice" class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ notice }}</p>
+    <p v-if="loading" class="text-sm text-black/50">Loading site settings…</p>
+
+    <template v-else>
+      <form
+        v-if="tab === 'branding'"
+        class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
+        @submit.prevent="savePublic"
+      >
+        <div class="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-2xl bg-[#faf7f0] p-4">
+          <div class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#d4af37] font-display text-lg font-bold">
+            <img v-if="publicForm.logo_url" :src="publicForm.logo_url" alt="Logo" class="h-full w-full object-cover" />
+            <span v-else>AB</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold">Garage logo</p>
+            <p class="text-xs text-black/45">PNG, JPG, WEBP or SVG · shown on landing and portal.</p>
+            <label class="ab-btn ab-btn-ghost mt-2 inline-flex !rounded-xl !px-3 !py-1.5 text-xs">
+              {{ uploading ? 'Uploading…' : 'Upload logo' }}
+              <input class="hidden" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" @change="onLogoSelected" />
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="ab-label">Brand name</label>
+          <input v-model="publicForm.brand" class="ab-input" required />
+        </div>
+        <div>
+          <label class="ab-label">Tagline</label>
+          <input v-model="publicForm.tagline" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Garage trading name</label>
+          <input v-model="publicForm.name" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Public email</label>
+          <input v-model="publicForm.email" class="ab-input" type="email" />
+        </div>
+        <div>
+          <label class="ab-label">City</label>
+          <input v-model="publicForm.city" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Area</label>
+          <input v-model="publicForm.area" class="ab-input" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="ab-label">Address</label>
+          <input v-model="publicForm.address" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Phone display</label>
+          <input v-model="publicForm.phone_display" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Phone tel link</label>
+          <input v-model="publicForm.phone_tel" class="ab-input" placeholder="+2547…" />
+        </div>
+        <div>
+          <label class="ab-label">WhatsApp display</label>
+          <input v-model="publicForm.whatsapp_display" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">WhatsApp link</label>
+          <input v-model="publicForm.whatsapp_link" class="ab-input" />
+        </div>
+        <button class="ab-btn ab-btn-primary !rounded-2xl sm:col-span-2" type="submit" :disabled="saving">
+          {{ saving ? 'Saving…' : 'Save branding & contact' }}
+        </button>
+      </form>
+
+      <form
+        v-else-if="tab === 'copy'"
+        class="space-y-5"
+        @submit.prevent="savePublic"
+      >
+        <div class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label class="ab-label">Hero headline</label>
+            <input v-model="publicForm.hero_headline" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Primary CTA</label>
+            <input v-model="publicForm.hero_primary_cta" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Secondary CTA</label>
+            <input v-model="publicForm.hero_secondary_cta" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Start section title</label>
+            <input v-model="publicForm.section_start_title" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Services section title</label>
+            <input v-model="publicForm.section_services_title" class="ab-input" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="ab-label">Start section copy</label>
+            <textarea v-model="publicForm.section_start_copy" class="ab-input min-h-20" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="ab-label">Contact note</label>
+            <textarea v-model="publicForm.section_contact_note" class="ab-input min-h-20" />
+          </div>
+        </div>
+
+        <section class="rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">Hours</h2>
+            <button class="ab-btn ab-btn-ghost !rounded-xl text-xs" type="button" @click="addHour">Add row</button>
+          </div>
+          <div v-for="(row, idx) in publicForm.hours" :key="idx" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input v-model="row.day" class="ab-input" placeholder="Day" />
+            <input v-model="row.time" class="ab-input" placeholder="Time" />
+            <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="publicForm.hours.splice(idx, 1)">Remove</button>
+          </div>
+        </section>
+
+        <section class="rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">Services</h2>
+            <button class="ab-btn ab-btn-ghost !rounded-xl text-xs" type="button" @click="addService">Add service</button>
+          </div>
+          <div v-for="(row, idx) in publicForm.services" :key="idx" class="mt-3 grid gap-2">
+            <input v-model="row.title" class="ab-input" placeholder="Title" />
+            <textarea v-model="row.summary" class="ab-input min-h-16" placeholder="Summary" />
+            <button class="ab-btn ab-btn-ghost !rounded-xl justify-self-start" type="button" @click="publicForm.services.splice(idx, 1)">
+              Remove
+            </button>
+          </div>
+        </section>
+
+        <section class="rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">Proof stats</h2>
+            <button class="ab-btn ab-btn-ghost !rounded-xl text-xs" type="button" @click="addProof">Add</button>
+          </div>
+          <div v-for="(row, idx) in publicForm.proof" :key="idx" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input v-model="row.label" class="ab-input" />
+            <input v-model="row.value" class="ab-input" />
+            <button class="ab-btn ab-btn-ghost !rounded-xl" type="button" @click="publicForm.proof.splice(idx, 1)">Remove</button>
+          </div>
+        </section>
+
+        <section class="rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-xl font-semibold">Hero slides</h2>
+            <button class="ab-btn ab-btn-ghost !rounded-xl text-xs" type="button" @click="addSlide">Add slide</button>
+          </div>
+          <div v-for="(row, idx) in publicForm.slides" :key="idx" class="mt-3 grid gap-2">
+            <input v-model="row.src" class="ab-input" placeholder="Image URL" />
+            <input v-model="row.alt" class="ab-input" placeholder="Alt text" />
+            <input v-model="row.caption" class="ab-input" placeholder="Caption under headline" />
+            <button class="ab-btn ab-btn-ghost !rounded-xl justify-self-start" type="button" @click="publicForm.slides.splice(idx, 1)">
+              Remove
+            </button>
+          </div>
+        </section>
+
+        <button class="ab-btn ab-btn-primary !rounded-2xl" type="submit" :disabled="saving">
+          {{ saving ? 'Saving…' : 'Save copy & media' }}
+        </button>
+      </form>
+
+      <form v-else-if="tab === 'offers'" class="space-y-4" @submit.prevent="savePublic">
+        <div class="flex justify-end">
+          <button class="ab-btn ab-btn-primary !rounded-2xl" type="button" @click="addOffer">Add offer</button>
+        </div>
+        <article
+          v-for="(offer, idx) in publicForm.offers"
+          :key="offer.id"
+          class="grid gap-3 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
+        >
+          <div>
+            <label class="ab-label">Title</label>
+            <input v-model="offer.title" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Discount label</label>
+            <input v-model="offer.discount_label" class="ab-input" placeholder="15% labour" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="ab-label">Description</label>
+            <textarea v-model="offer.description" class="ab-input min-h-16" />
+          </div>
+          <div>
+            <label class="ab-label">Promo code</label>
+            <input v-model="offer.code" class="ab-input" />
+          </div>
+          <div class="flex items-end gap-4 pb-2">
+            <label class="flex items-center gap-2 text-sm"><input v-model="offer.active" type="checkbox" /> Active</label>
+            <label class="flex items-center gap-2 text-sm"><input v-model="offer.highlight" type="checkbox" /> Highlight</label>
+          </div>
+          <button class="ab-btn ab-btn-ghost !rounded-xl justify-self-start" type="button" @click="removeOffer(idx)">
+            Remove offer
+          </button>
+        </article>
+        <button class="ab-btn ab-btn-primary !rounded-2xl" type="submit" :disabled="saving">
+          {{ saving ? 'Saving…' : 'Save offers' }}
+        </button>
+      </form>
+
+      <form
+        v-else
+        class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
+        @submit.prevent="saveEmail"
+      >
+        <label class="flex items-center gap-2 text-sm sm:col-span-2">
+          <input v-model="emailForm.enabled" type="checkbox" />
+          Enable outbound email (SMTP)
+        </label>
+        <div>
+          <label class="ab-label">SMTP host</label>
+          <input v-model="emailForm.host" class="ab-input" placeholder="smtp.mailprovider.com" />
+        </div>
+        <div>
+          <label class="ab-label">Port</label>
+          <input v-model.number="emailForm.port" class="ab-input" type="number" />
+        </div>
+        <div>
+          <label class="ab-label">Username</label>
+          <input v-model="emailForm.username" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">Password</label>
+          <input
+            v-model="emailForm.password"
+            class="ab-input"
+            type="password"
+            :placeholder="emailForm.password_set ? 'Leave blank to keep current' : 'SMTP password'"
+          />
+        </div>
+        <div>
+          <label class="ab-label">From name</label>
+          <input v-model="emailForm.from_name" class="ab-input" />
+        </div>
+        <div>
+          <label class="ab-label">From address</label>
+          <input v-model="emailForm.from_address" class="ab-input" type="email" />
+        </div>
+        <label class="flex items-center gap-2 text-sm">
+          <input v-model="emailForm.use_tls" type="checkbox" />
+          Use TLS
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input v-model="emailForm.clear_password" type="checkbox" />
+          Clear stored password
+        </label>
+        <p class="text-xs text-black/45 sm:col-span-2">
+          Password is never shown after save. When email is enabled, forgot-password and notifications can use this SMTP.
+        </p>
+        <button class="ab-btn ab-btn-primary !rounded-2xl sm:col-span-2" type="submit" :disabled="saving">
+          {{ saving ? 'Saving…' : 'Save email config' }}
+        </button>
+      </form>
+    </template>
+  </div>
+</template>

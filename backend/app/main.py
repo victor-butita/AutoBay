@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app import __version__
@@ -15,6 +16,7 @@ from app.core.startup import validate_settings
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.seed import seed_reference_data
+import app.models  # noqa: F401 — register models for metadata
 
 
 @asynccontextmanager
@@ -22,6 +24,7 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     validate_settings(settings)
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+    (Path(settings.upload_dir) / "branding").mkdir(parents=True, exist_ok=True)
     # Bootstrap schema if missing. Alembic remains the migration path for changes.
     Base.metadata.create_all(bind=engine)
     if settings.seed_on_startup:
@@ -58,6 +61,9 @@ def create_app() -> FastAPI:
     application.add_exception_handler(AppError, app_error_handler)
     application.add_exception_handler(HTTPException, http_error_handler)
     application.include_router(api_router, prefix=settings.api_v1_prefix)
+    media_root = Path(settings.upload_dir)
+    media_root.mkdir(parents=True, exist_ok=True)
+    application.mount("/media", StaticFiles(directory=str(media_root)), name="media")
 
     @application.get("/health")
     def health() -> dict:

@@ -14,6 +14,7 @@ from app.models.customer import Customer
 from app.models.inventory import Part, Supplier
 from app.models.role import Permission, Role
 from app.models.user import User
+from app.services.site_service import seed_site_settings_if_needed
 
 logger = logging.getLogger("autobay.seed")
 
@@ -23,6 +24,7 @@ PERMISSIONS = [
     ("staff.create", "Create staff accounts"),
     ("staff.update", "Update staff accounts"),
     ("roles.manage", "View and edit the role permission matrix"),
+    ("site.manage", "Manage site branding, copy, offers and email settings"),
     ("customers.read", "View customers"),
     ("customers.create", "Create customers"),
     ("customers.update", "Update customers"),
@@ -73,6 +75,7 @@ ROLE_PERMISSIONS = {
         "staff.create",
         "staff.update",
         "roles.manage",
+        "site.manage",
         "customers.read",
         "customers.create",
         "customers.update",
@@ -153,6 +156,8 @@ def seed_reference_data() -> None:
             desired = [permission_map[p] for p in ROLE_PERMISSIONS[code]]
             role.permissions = desired
             role_map[code] = role
+
+        seed_site_settings_if_needed(db)
 
         # Always keep RBAC definitions current. Demo users/parts only in non-prod when enabled.
         allow_demo = settings.seed_demo_data and not settings.is_production

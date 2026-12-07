@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import BrandMark from '@/components/BrandMark.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteStore } from '@/stores/site'
 
 const auth = useAuthStore()
+const site = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -19,9 +22,14 @@ const nav = [
   { name: 'POS', to: '/app/billing', match: ['billing'] },
   { name: 'Analytics', to: '/app/analytics', match: ['analytics'] },
   { name: 'Users & roles', to: '/app/users', match: ['users-admin'] },
+  { name: 'Site', to: '/app/site', match: ['site-control'] },
   { name: 'Customers', to: '/app/customers', match: ['customers', 'customer-detail'] },
   { name: 'Vehicles', to: '/app/vehicles', match: ['vehicles'] },
 ]
+
+onMounted(() => {
+  if (!site.publicConfig) void site.fetchPublic().catch(() => undefined)
+})
 
 const activeName = computed(() => String(route.name ?? ''))
 const pageTitle = computed(() => {
@@ -43,15 +51,7 @@ async function onLogout() {
   <div class="ab-shell min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
     <aside class="border-r border-[#e8dfc4] bg-white lg:min-h-screen">
       <div class="px-5 py-5">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black">
-            AB
-          </div>
-          <div>
-            <p class="font-display text-lg font-semibold tracking-tight text-black">AutoBay</p>
-            <p class="text-xs font-medium text-[#b8962d]">Premium garage OS</p>
-          </div>
-        </div>
+        <BrandMark />
       </div>
 
       <nav class="space-y-1 px-3 pb-4">

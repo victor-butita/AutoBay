@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { useSiteStore } from '@/stores/site'
+
+const props = withDefaults(
+  defineProps<{
+    size?: 'sm' | 'md' | 'lg'
+    showText?: boolean
+    subtitle?: string | null
+  }>(),
+  { size: 'md', showText: true, subtitle: null },
+)
+
+const site = useSiteStore()
+
+const box = computed(() => {
+  if (props.size === 'lg') return 'h-12 w-12 text-base'
+  if (props.size === 'sm') return 'h-8 w-8 text-xs'
+  return 'h-10 w-10 text-sm'
+})
+
+const initials = computed(() => {
+  const brand = site.brand || 'AB'
+  const parts = brand.trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return brand.slice(0, 2).toUpperCase()
+})
+</script>
+
+<template>
+  <div class="flex items-center gap-3">
+    <div
+      class="flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#d4af37] font-display font-bold text-black shadow-sm"
+      :class="box"
+    >
+      <img v-if="site.logoUrl" :src="site.logoUrl" :alt="site.brand" class="h-full w-full object-cover" />
+      <span v-else>{{ initials }}</span>
+    </div>
+    <div v-if="showText">
+      <p class="font-display text-lg font-semibold leading-tight tracking-tight text-black">{{ site.brand }}</p>
+      <p v-if="subtitle !== null" class="text-xs font-medium text-[#b8962d]">{{ subtitle }}</p>
+      <p v-else-if="site.publicConfig?.tagline" class="text-xs font-medium text-[#b8962d]">
+        {{ site.publicConfig.tagline }}
+      </p>
+    </div>
+  </div>
+</template>

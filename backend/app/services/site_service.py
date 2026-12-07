@@ -1,0 +1,276 @@
+import uuid
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.exceptions import ValidationAppError
+from app.models.site import SiteSettings
+from app.models.user import User
+from app.schemas.site import (
+    EmailSettingsOut,
+    EmailSettingsUpdate,
+    PublicSiteConfig,
+    SiteSettingsAdminOut,
+)
+from app.services.audit import write_audit
+
+DEFAULT_PUBLIC: Dict[str, Any] = {
+    "brand": "AutoBay",
+    "tagline": "Premium garage OS",
+    "name": "AutoBay Service Centre",
+    "city": "Nairobi",
+    "area": "Industrial Area",
+    "address": "12 Enterprise Road, Industrial Area, Nairobi",
+    "phone_display": "+254 700 123 456",
+    "phone_tel": "+254700123456",
+    "whatsapp_display": "+254 711 234 567",
+    "whatsapp_link": "https://wa.me/254711234567",
+    "email": "service@autobay.co.ke",
+    "logo_url": None,
+    "hero_headline": "Book in. Track the bay. Drive out informed.",
+    "hero_primary_cta": "Book a service",
+    "hero_secondary_cta": "Track my vehicle",
+    "section_start_title": "Choose what you need to do",
+    "section_start_copy": (
+        "Every path continues after a quick sign-in so your bookings, jobs and payments stay private."
+    ),
+    "section_services_title": "What we handle in the bay",
+    "section_contact_note": (
+        "After-hours drop-off: call the workshop line. Keys go in the secure box at reception."
+    ),
+    "hours": [
+        {"day": "Mon – Fri", "time": "7:30 AM – 6:00 PM"},
+        {"day": "Saturday", "time": "8:00 AM – 3:00 PM"},
+        {"day": "Sunday", "time": "Closed · emergency call-out"},
+    ],
+    "services": [
+        {
+            "title": "Diagnostics & service",
+            "summary": "Computer diagnostics, oil service, filters and scheduled maintenance.",
+        },
+        {
+            "title": "Brakes & suspension",
+            "summary": "Pads, discs, shocks and alignment with clear quotations before work starts.",
+        },
+        {
+            "title": "Electrical & batteries",
+            "summary": "Starting, charging, sensors and battery health checks.",
+        },
+        {
+            "title": "Body & detailing",
+            "summary": "Panel work, paint touch-ups and premium detail packages.",
+        },
+    ],
+    "proof": [
+        {"label": "Bay capacity", "value": "8 bays"},
+        {"label": "Typical turnaround", "value": "Same day*"},
+        {"label": "Warranty", "value": "90-day parts"},
+    ],
+    "slides": [
+        {
+            "src": "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1800&q=80",
+            "alt": "Vehicle ready for service",
+            "caption": "Drop off. Track online. Collect with confidence.",
+        },
+        {
+            "src": "https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1800&q=80",
+            "alt": "Technician working in a bright garage bay",
+            "caption": "Eight bright bays — labour and parts quoted before work starts.",
+        },
+        {
+            "src": "https://images.unsplash.com/photo-1487754180451-c456f719a1fc?auto=format&fit=crop&w=1800&q=80",
+            "alt": "Service tools and workshop floor",
+            "caption": "Approve quotations and pay M-Pesa from your portal.",
+        },
+        {
+            "src": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=1800&q=80",
+            "alt": "Car detailing finish",
+            "caption": "From diagnostics to detailing — one AutoBay visit.",
+        },
+    ],
+    "offers": [
+        {
+            "id": "welcome-service",
+            "title": "First service welcome",
+            "description": "New portal customers get a bay priority slot and a courtesy wash.",
+            "discount_label": "10% labour",
+            "code": "WELCOME10",
+            "active": True,
+            "highlight": True,
+        }
+    ],
+    "intents": [
+        {
+            "title": "Book a service",
+            "summary": "Request a drop-off slot. Sign in to finish booking in your portal.",
+            "cta": "Start booking",
+            "intent": "book",
+            "redirect": "/portal/appointments",
+        },
+        {
+            "title": "Track my vehicle",
+            "summary": "See live job status from reception through ready for collection.",
+            "cta": "Open portal",
+            "intent": "track",
+            "redirect": "/portal",
+        },
+        {
+            "title": "Approve a quotation",
+            "summary": "Review labour and parts, then approve or reject digitally.",
+            "cta": "Review quotes",
+            "intent": "quote",
+            "redirect": "/portal",
+        },
+        {
+            "title": "Pay an invoice",
+            "summary": "Settle balances with M-Pesa STK or see what you still owe.",
+            "cta": "View invoices",
+            "intent": "pay",
+            "redirect": "/portal/invoices",
+        },
+    ],
+}
+
+ALLOWED_LOGO_TYPES = {"image/png", "image/jpeg", "image/webp", "image/svg+xml"}
+ALLOWED_LOGO_EXT = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+
+
+def _ensure_row(db: Session) -> SiteSettings:
+    row = db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if row:
+        if not row.public_config:
+            row.public_config = dict(DEFAULT_PUBLIC)
+            db.flush()
+        return row
+    row = SiteSettings(public_config=dict(DEFAULT_PUBLIC), email_use_tls=True, email_enabled=False)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def ensure_site_settings(db: Session) -> None:
+    _ensure_row(db)
+    db.commit()
+
+
+def _normalize_public(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    merged = {**DEFAULT_PUBLIC, **(raw or {})}
+    for key in ("services", "intents"):
+        items = merged.get(key) or []
+        fixed = []
+        for item in items:
+            row_item = dict(item)
+            if "summary" not in row_item and "copy" in row_item:
+                row_item["summary"] = row_item.pop("copy")
+            fixed.append(row_item)
+        merged[key] = fixed
+    return merged
+
+
+def get_public_config(db: Session) -> PublicSiteConfig:
+    row = _ensure_row(db)
+    return PublicSiteConfig.model_validate(_normalize_public(row.public_config))
+
+
+def get_admin_settings(db: Session) -> SiteSettingsAdminOut:
+    row = _ensure_row(db)
+    public = get_public_config(db)
+    email = EmailSettingsOut(
+        enabled=row.email_enabled,
+        host=row.email_host,
+        port=row.email_port,
+        username=row.email_username,
+        from_name=row.email_from_name,
+        from_address=row.email_from_address,
+        use_tls=row.email_use_tls,
+        password_set=bool(row.email_password),
+    )
+    return SiteSettingsAdminOut(public=public, email=email)
+
+
+def update_settings(
+    db: Session,
+    *,
+    public: Optional[Dict[str, Any]] = None,
+    email: Optional[EmailSettingsUpdate] = None,
+    actor: User,
+) -> SiteSettingsAdminOut:
+    row = _ensure_row(db)
+    if public is not None:
+        current = _normalize_public(row.public_config)
+        current.update(public)
+        validated = PublicSiteConfig.model_validate(_normalize_public(current))
+        row.public_config = validated.model_dump()
+    if email is not None:
+        row.email_enabled = email.enabled
+        row.email_host = email.host
+        row.email_port = email.port
+        row.email_username = email.username
+        row.email_from_name = email.from_name
+        row.email_from_address = str(email.from_address) if email.from_address else None
+        row.email_use_tls = email.use_tls
+        if email.clear_password:
+            row.email_password = None
+        elif email.password:
+            row.email_password = email.password
+    write_audit(
+        db,
+        action="site.settings_updated",
+        actor_user_id=actor.id,
+        entity_type="site_settings",
+        entity_id=str(row.id),
+        summary="Site settings updated from admin panel",
+    )
+    db.flush()
+    return get_admin_settings(db)
+
+
+async def upload_logo(db: Session, upload: UploadFile, *, actor: User) -> PublicSiteConfig:
+    settings = get_settings()
+    content_type = (upload.content_type or "").lower()
+    suffix = Path(upload.filename or "logo.png").suffix.lower() or ".png"
+    if content_type not in ALLOWED_LOGO_TYPES and suffix not in ALLOWED_LOGO_EXT:
+        raise ValidationAppError("Logo must be PNG, JPG, WEBP or SVG")
+
+    max_bytes = settings.max_upload_mb * 1024 * 1024
+    data = await upload.read()
+    if len(data) > max_bytes:
+        raise ValidationAppError(f"Logo exceeds {settings.max_upload_mb}MB limit")
+
+    branding_dir = Path(settings.upload_dir) / "branding"
+    branding_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"logo-{uuid.uuid4().hex[:10]}{suffix}"
+    dest = branding_dir / filename
+    dest.write_bytes(data)
+
+    row = _ensure_row(db)
+    public = _normalize_public(row.public_config)
+    # Remove previous local logo file if under branding/
+    old = public.get("logo_url")
+    if isinstance(old, str) and old.startswith("/media/branding/"):
+        old_path = Path(settings.upload_dir) / old.replace("/media/", "", 1)
+        if old_path.exists() and old_path.is_file():
+            try:
+                old_path.unlink()
+            except OSError:
+                pass
+    public["logo_url"] = f"/media/branding/{filename}"
+    row.public_config = PublicSiteConfig.model_validate(public).model_dump()
+    write_audit(
+        db,
+        action="site.logo_uploaded",
+        actor_user_id=actor.id,
+        entity_type="site_settings",
+        entity_id=str(row.id),
+        summary="Site logo updated",
+    )
+    db.flush()
+    return get_public_config(db)
+
+
+def seed_site_settings_if_needed(db: Session) -> None:
+    _ensure_row(db)

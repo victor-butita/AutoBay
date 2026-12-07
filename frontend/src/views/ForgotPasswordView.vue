@@ -58,7 +58,7 @@ function openReset() {
         <p v-if="error" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>
         <p v-if="message" class="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ message }}</p>
         <div v-if="resetUrl" class="rounded-xl border border-[#e8dfc4] bg-[#faf7f0] px-3 py-3 text-sm">
-          <p class="font-semibold text-black">Local demo reset link</p>
+          <p class="font-semibold text-black">Your reset link</p>
           <p class="mt-1 break-all text-xs text-black/55">{{ resetUrl }}</p>
           <button class="ab-btn ab-btn-primary mt-3 w-full" type="button" @click="openReset">
             Continue to reset

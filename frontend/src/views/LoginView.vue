@@ -18,8 +18,8 @@ const mode = ref<Mode>('login')
 const localError = ref<string | null>(null)
 
 const loginForm = reactive({
-  email: isStaffIntent.value ? 'owner@autobay.co.ke' : 'jane@example.com',
-  password: 'ChangeMe123!',
+  email: '',
+  password: '',
 })
 
 const registerForm = reactive({
@@ -183,13 +183,6 @@ function onSubmit() {
                 : 'Continue'
           }}
         </button>
-
-        <p v-if="!isStaffIntent" class="text-center text-xs text-black/45">
-          Demo customer: jane@example.com / ChangeMe123!
-        </p>
-        <p v-else class="text-center text-xs text-black/45">
-          Demo staff: owner@autobay.co.ke / ChangeMe123!
-        </p>
       </form>
     </div>
   </div>

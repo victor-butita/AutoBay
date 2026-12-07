@@ -1,44 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { garage } from '@/content/garage'
+import BrandMark from '@/components/BrandMark.vue'
+import { useSiteStore } from '@/stores/site'
 
-const intents = [
-  {
-    title: 'Book a service',
-    copy: 'Request a drop-off slot. Sign in to finish booking in your portal.',
-    to: { name: 'login', query: { intent: 'book', redirect: '/portal/appointments' } },
-    cta: 'Start booking',
-  },
-  {
-    title: 'Track my vehicle',
-    copy: 'See live job status from reception through ready for collection.',
-    to: { name: 'login', query: { intent: 'track', redirect: '/portal' } },
-    cta: 'Open portal',
-  },
-  {
-    title: 'Approve a quotation',
-    copy: 'Review labour and parts, then approve or reject digitally.',
-    to: { name: 'login', query: { intent: 'quote', redirect: '/portal' } },
-    cta: 'Review quotes',
-  },
-  {
-    title: 'Pay an invoice',
-    copy: 'Settle balances with M-Pesa STK or see what you still owe.',
-    to: { name: 'login', query: { intent: 'pay', redirect: '/portal/invoices' } },
-    cta: 'View invoices',
-  },
-] as const
-
+const site = useSiteStore()
 const slideIndex = ref(0)
 const paused = ref(false)
 let timer: ReturnType<typeof setInterval> | null = null
 
-const slides = garage.slides
-const current = computed(() => slides[slideIndex.value] ?? slides[0])
+const garage = computed(() => site.publicConfig)
+const slides = computed(() => garage.value?.slides?.length ? garage.value.slides : [])
+const current = computed(() => slides.value[slideIndex.value] ?? slides.value[0])
+const intents = computed(() => garage.value?.intents || [])
+const offers = computed(() => site.activeOffers)
 
 function goTo(index: number) {
-  const total = slides.length
+  const total = slides.value.length || 1
   slideIndex.value = ((index % total) + total) % total
 }
 
@@ -53,7 +31,7 @@ function prev() {
 function startTimer() {
   stopTimer()
   timer = setInterval(() => {
-    if (!paused.value) next()
+    if (!paused.value && slides.value.length > 1) next()
   }, 5500)
 }
 
@@ -64,7 +42,16 @@ function stopTimer() {
   }
 }
 
-onMounted(() => startTimer())
+onMounted(async () => {
+  if (!site.publicConfig) {
+    try {
+      await site.fetchPublic()
+    } catch {
+      // Landing still renders with empty/fallback state.
+    }
+  }
+  startTimer()
+})
 onBeforeUnmount(() => stopTimer())
 </script>
 
@@ -72,18 +59,14 @@ onBeforeUnmount(() => stopTimer())
   <div class="landing min-h-screen bg-[#fcfbf8] text-black">
     <header class="absolute inset-x-0 top-0 z-30">
       <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d4af37] font-display text-sm font-bold text-black shadow-sm">
-            AB
-          </div>
-          <div>
-            <p class="font-display text-lg font-semibold tracking-tight text-black">{{ garage.brand }}</p>
-            <p class="text-xs font-medium text-[#b8962d]">{{ garage.city }} · {{ garage.area }}</p>
-          </div>
-        </div>
+        <BrandMark :subtitle="garage ? `${garage.city} · ${garage.area}` : null" />
         <div class="flex items-center gap-2">
-          <a class="hidden rounded-full px-3 py-2 text-sm font-semibold text-black/70 hover:text-black sm:inline" :href="`tel:${garage.phoneTel}`">
-            {{ garage.phoneDisplay }}
+          <a
+            v-if="garage"
+            class="hidden rounded-full px-3 py-2 text-sm font-semibold text-black/70 hover:text-black sm:inline"
+            :href="`tel:${garage.phone_tel}`"
+          >
+            {{ garage.phone_display }}
           </a>
           <RouterLink
             class="ab-btn ab-btn-ghost !rounded-full !bg-white/80 !backdrop-blur"
@@ -95,7 +78,6 @@ onBeforeUnmount(() => stopTimer())
       </div>
     </header>
 
-    <!-- Bright hero carousel -->
     <section
       class="relative isolate min-h-[100svh] overflow-hidden"
       @mouseenter="paused = true"
@@ -106,46 +88,46 @@ onBeforeUnmount(() => stopTimer())
       <div class="absolute inset-0">
         <Transition name="slide-fade" mode="out-in">
           <img
+            v-if="current"
             :key="current.src"
             :src="current.src"
             :alt="current.alt"
             class="absolute inset-0 h-full w-full object-cover"
           />
+          <div v-else class="absolute inset-0 bg-[#e8dfc4]" />
         </Transition>
       </div>
 
-      <!-- Light wash — keep the bay visible, text readable -->
       <div class="absolute inset-0 bg-gradient-to-r from-[#fcfbf8] via-[#fcfbf8]/88 to-[#fcfbf8]/25" />
       <div class="absolute inset-0 bg-gradient-to-t from-[#fcfbf8] via-transparent to-[#fcfbf8]/55" />
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_30%,rgba(232,197,71,0.28),transparent_40%)]" />
 
       <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-24 pt-28 sm:px-6 sm:pb-28">
         <p class="font-display text-5xl font-semibold tracking-tight text-black sm:text-6xl lg:text-7xl">
-          {{ garage.brand }}
+          {{ site.brand }}
         </p>
         <h1 class="mt-4 max-w-xl font-display text-2xl font-semibold leading-tight text-black sm:text-3xl">
-          Book in. Track the bay. Drive out informed.
+          {{ garage?.hero_headline || 'Book in. Track the bay. Drive out informed.' }}
         </h1>
         <p class="mt-3 max-w-lg text-base text-black/60 sm:text-lg">
-          {{ current.caption }}
+          {{ current?.caption || garage?.tagline }}
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink
             class="ab-btn ab-btn-primary !rounded-2xl !px-6 !py-3.5 text-base"
             :to="{ name: 'login', query: { intent: 'book', redirect: '/portal/appointments' } }"
           >
-            Book a service
+            {{ garage?.hero_primary_cta || 'Book a service' }}
           </RouterLink>
           <RouterLink
             class="ab-btn ab-btn-ghost !rounded-2xl !bg-white/70 !px-6 !py-3.5 text-base !backdrop-blur"
             :to="{ name: 'login', query: { intent: 'track', redirect: '/portal' } }"
           >
-            Track my vehicle
+            {{ garage?.hero_secondary_cta || 'Track my vehicle' }}
           </RouterLink>
         </div>
 
-        <!-- Carousel controls -->
-        <div class="mt-10 flex flex-wrap items-center gap-4">
+        <div v-if="slides.length" class="mt-10 flex flex-wrap items-center gap-4">
           <div class="flex items-center gap-2">
             <button
               type="button"
@@ -167,7 +149,7 @@ onBeforeUnmount(() => stopTimer())
           <div class="flex items-center gap-2" role="tablist" aria-label="Hero slides">
             <button
               v-for="(slide, idx) in slides"
-              :key="slide.src"
+              :key="slide.src + idx"
               type="button"
               class="h-2.5 rounded-full transition-all"
               :class="idx === slideIndex ? 'w-8 bg-[#d4af37]' : 'w-2.5 bg-black/20 hover:bg-black/35'"
@@ -177,58 +159,77 @@ onBeforeUnmount(() => stopTimer())
               @click="goTo(idx)"
             />
           </div>
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-black/40">
-            {{ slideIndex + 1 }} / {{ slides.length }}
-          </p>
         </div>
       </div>
     </section>
 
-    <!-- Start a process -->
+    <section v-if="offers.length" class="border-b border-[#e8dfc4] bg-white">
+      <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Offers</p>
+        <h2 class="font-display mt-2 text-3xl font-semibold">Current deals</h2>
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
+          <article
+            v-for="offer in offers"
+            :key="offer.id"
+            class="rounded-[1.25rem] border px-5 py-4"
+            :class="offer.highlight ? 'border-[#d4af37] bg-[#f7f3e8]' : 'border-[#e8dfc4] bg-[#fcfbf8]'"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="font-display text-xl font-semibold">{{ offer.title }}</h3>
+              <span class="rounded-full bg-[#d4af37] px-3 py-1 text-xs font-bold text-black">{{ offer.discount_label }}</span>
+            </div>
+            <p class="mt-2 text-sm text-black/55">{{ offer.description }}</p>
+            <p v-if="offer.code" class="mt-3 text-xs font-semibold uppercase tracking-wide text-black/45">
+              Code {{ offer.code }}
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section id="start" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
       <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Start here</p>
-      <h2 class="font-display mt-2 text-3xl font-semibold tracking-tight">Choose what you need to do</h2>
+      <h2 class="font-display mt-2 text-3xl font-semibold tracking-tight">
+        {{ garage?.section_start_title || 'Choose what you need to do' }}
+      </h2>
       <p class="mt-2 max-w-2xl text-black/55">
-        Every path continues after a quick sign-in so your bookings, jobs and payments stay private.
+        {{ garage?.section_start_copy }}
       </p>
       <div class="mt-8 grid gap-4 sm:grid-cols-2">
         <RouterLink
           v-for="item in intents"
           :key="item.title"
-          :to="item.to"
+          :to="{ name: 'login', query: { intent: item.intent, redirect: item.redirect } }"
           class="group border-b border-[#e8dfc4] pb-5 transition hover:border-[#d4af37]"
         >
           <p class="font-display text-xl font-semibold group-hover:text-[#b8962d]">{{ item.title }}</p>
-          <p class="mt-2 text-sm text-black/55">{{ item.copy }}</p>
+          <p class="mt-2 text-sm text-black/55">{{ item.summary }}</p>
           <p class="mt-4 text-sm font-bold text-black">{{ item.cta }} →</p>
         </RouterLink>
       </div>
     </section>
 
-    <!-- Services -->
     <section class="border-y border-[#e8dfc4] bg-white">
       <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Services</p>
-        <h2 class="font-display mt-2 text-3xl font-semibold">What we handle in the bay</h2>
+        <h2 class="font-display mt-2 text-3xl font-semibold">{{ garage?.section_services_title }}</h2>
         <div class="mt-8 grid gap-8 md:grid-cols-2">
-          <article v-for="service in garage.services" :key="service.title">
+          <article v-for="service in garage?.services || []" :key="service.title">
             <h3 class="font-display text-xl font-semibold">{{ service.title }}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-black/55">{{ service.copy }}</p>
+            <p class="mt-2 text-sm leading-relaxed text-black/55">{{ service.summary }}</p>
           </article>
         </div>
         <div class="mt-10 flex flex-wrap gap-8">
-          <div v-for="item in garage.proof" :key="item.label">
+          <div v-for="item in garage?.proof || []" :key="item.label">
             <p class="text-xs uppercase tracking-wide text-black/40">{{ item.label }}</p>
             <p class="font-display mt-1 text-2xl font-semibold">{{ item.value }}</p>
           </div>
         </div>
-        <p class="mt-4 text-xs text-black/40">*Same-day when parts are in stock and the bay schedule allows.</p>
       </div>
     </section>
 
-    <!-- Contact / visit -->
     <section id="contact" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <div class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+      <div v-if="garage" class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
           <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Visit & contact</p>
           <h2 class="font-display mt-2 text-3xl font-semibold">{{ garage.name }}</h2>
@@ -238,14 +239,14 @@ onBeforeUnmount(() => stopTimer())
             <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#e8dfc4] pb-3">
               <dt class="text-black/45">Phone</dt>
               <dd>
-                <a class="font-semibold hover:text-[#b8962d]" :href="`tel:${garage.phoneTel}`">{{ garage.phoneDisplay }}</a>
+                <a class="font-semibold hover:text-[#b8962d]" :href="`tel:${garage.phone_tel}`">{{ garage.phone_display }}</a>
               </dd>
             </div>
             <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#e8dfc4] pb-3">
               <dt class="text-black/45">WhatsApp</dt>
               <dd>
-                <a class="font-semibold hover:text-[#b8962d]" :href="garage.whatsappLink" target="_blank" rel="noopener">
-                  {{ garage.whatsappDisplay }}
+                <a class="font-semibold hover:text-[#b8962d]" :href="garage.whatsapp_link" target="_blank" rel="noopener">
+                  {{ garage.whatsapp_display }}
                 </a>
               </dd>
             </div>
@@ -258,8 +259,8 @@ onBeforeUnmount(() => stopTimer())
           </dl>
 
           <div class="mt-8 flex flex-wrap gap-3">
-            <a class="ab-btn ab-btn-primary !rounded-2xl" :href="`tel:${garage.phoneTel}`">Call now</a>
-            <a class="ab-btn ab-btn-ghost !rounded-2xl" :href="garage.whatsappLink" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="ab-btn ab-btn-primary !rounded-2xl" :href="`tel:${garage.phone_tel}`">Call now</a>
+            <a class="ab-btn ab-btn-ghost !rounded-2xl" :href="garage.whatsapp_link" target="_blank" rel="noopener">WhatsApp</a>
             <RouterLink
               class="ab-btn ab-btn-dark !rounded-2xl"
               :to="{ name: 'login', query: { intent: 'book', redirect: '/portal/appointments' } }"
@@ -281,9 +282,7 @@ onBeforeUnmount(() => stopTimer())
               <span class="font-semibold">{{ row.time }}</span>
             </li>
           </ul>
-          <p class="mt-6 text-sm text-black/50">
-            After-hours drop-off: call the workshop line. Keys go in the secure box at reception.
-          </p>
+          <p class="mt-6 text-sm text-black/50">{{ garage.section_contact_note }}</p>
         </div>
       </div>
     </section>
@@ -291,8 +290,8 @@ onBeforeUnmount(() => stopTimer())
     <footer class="border-t border-[#e8dfc4] bg-white">
       <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <p class="font-display text-lg font-semibold">{{ garage.brand }}</p>
-          <p class="text-sm text-black/45">{{ garage.address }}</p>
+          <p class="font-display text-lg font-semibold">{{ site.brand }}</p>
+          <p class="text-sm text-black/45">{{ garage?.address }}</p>
         </div>
         <div class="flex flex-wrap gap-3 text-sm">
           <RouterLink class="font-semibold text-black/70 hover:text-black" :to="{ name: 'login', query: { intent: 'portal', redirect: '/portal' } }">
