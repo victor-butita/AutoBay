@@ -543,6 +543,42 @@ def cancel_purchase_order(db: Session, po_id: int, *, actor: User) -> PurchaseOr
     return _po_out(get_purchase_order(db, po.id))
 
 
+def email_purchase_order(db: Session, po_id: int, *, actor: User) -> PurchaseOrderOut:
+    from app.services.notifications import send_purchase_order_email
+
+    po = get_purchase_order(db, po_id)
+    if po.status in {"CANCELLED", "CLOSED"}:
+        raise ConflictError("Cannot email a cancelled purchase order")
+    supplier = po.supplier
+    if not supplier or not supplier.email:
+        raise ValidationAppError("Supplier has no email address — add one on Inventory → Suppliers")
+    expected = po.expected_at.isoformat() if po.expected_at else None
+    lines = [
+        f"{(i.part.sku if i.part else 'SKU')} · {i.description} × {i.quantity_ordered} @ {i.unit_cost} = {i.line_total}"
+        for i in po.items
+    ]
+    send_purchase_order_email(
+        to_email=supplier.email,
+        supplier_name=supplier.name,
+        po_number=po.po_number,
+        currency=po.currency,
+        total=f"{po.total:,.2f}",
+        expected_at=expected,
+        notes=po.notes,
+        lines=lines,
+    )
+    write_audit(
+        db,
+        action="po.emailed",
+        actor_user_id=actor.id,
+        entity_type="purchase_order",
+        entity_id=str(po.id),
+        summary=f"{po.po_number} → {supplier.email}",
+    )
+    db.flush()
+    return _po_out(po)
+
+
 def get_purchase_order(db: Session, po_id: int) -> PurchaseOrder:
     po = db.scalar(
         select(PurchaseOrder)

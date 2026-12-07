@@ -74,3 +74,38 @@ def send_quotation_email(
             body=body,
         )
     )
+
+
+def send_purchase_order_email(
+    *,
+    to_email: str,
+    supplier_name: str,
+    po_number: str,
+    currency: str,
+    total: str,
+    expected_at: Optional[str],
+    notes: Optional[str],
+    lines: list[str],
+) -> None:
+    settings = get_settings()
+    expected_line = f"Expected by: {expected_at}\n" if expected_at else ""
+    notes_line = f"Notes: {notes}\n" if notes else ""
+    body = (
+        f"Hello {supplier_name},\n\n"
+        f"Please find purchase order {po_number} from AutoBay.\n"
+        f"Total: {currency} {total}\n"
+        f"{expected_line}"
+        f"{notes_line}\n"
+        f"Line items:\n"
+        + "\n".join(f"  - {line}" for line in lines)
+        + f"\n\nReply to confirm availability and delivery.\n"
+        f"Workshop: {settings.app_url.rstrip('/')}\n\n"
+        f"— AutoBay Procurement\n"
+    )
+    get_email_provider().send(
+        EmailMessage(
+            to=to_email,
+            subject=f"Purchase order {po_number}",
+            body=body,
+        )
+    )

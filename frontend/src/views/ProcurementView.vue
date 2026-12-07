@@ -7,6 +7,7 @@ import PageHero from '@/components/ui/PageHero.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import type { Part, PurchaseOrder, Supplier } from '@/types/api'
+import { downloadTextPdf } from '@/utils/downloadPdf'
 
 type PoLineDraft = {
   key: string
@@ -138,7 +139,68 @@ async function load() {
   }
 }
 
+function pickSupplierForParts(selectedParts: Part[]) {
+  const supplierIds = [...new Set(selectedParts.map((p) => p.preferred_supplier_id).filter(Boolean))] as number[]
+  if (supplierIds.length === 1) {
+    form.supplier_id = supplierIds[0]
+  } else if (supplierIds.length > 1) {
+    form.supplier_id = supplierIds[0]
+    error.value = 'Parts span multiple suppliers — review the supplier before creating the PO'
+  } else if (suppliers.value.length) {
+    form.supplier_id = suppliers.value[0].id
+  }
+}
+
+function clearPrefillQuery() {
+  const nextQuery = { ...route.query }
+  delete nextQuery.reorder
+  delete nextQuery.parts
+  delete nextQuery.lines
+  delete nextQuery.job
+  delete nextQuery.job_card
+  void router.replace({ name: 'procurement', query: nextQuery })
+}
+
+async function applyJobLinesPrefill() {
+  const rawLines = String(route.query.lines || '').trim()
+  if (!rawLines) return false
+  showForm.value = true
+  const drafts: PoLineDraft[] = []
+  const selectedParts: Part[] = []
+  for (const chunk of rawLines.split(',')) {
+    const [idRaw, qtyRaw] = chunk.split(':')
+    const partId = Number(idRaw)
+    const qty = Number(qtyRaw || 1)
+    const part = parts.value.find((p) => p.id === partId)
+    if (!part || !Number.isFinite(qty) || qty <= 0) continue
+    selectedParts.push(part)
+    drafts.push({
+      key: `job-${part.id}-${qty}`,
+      part_id: String(part.id),
+      quantity_ordered: String(qty),
+      unit_cost: String(part.buy_price),
+    })
+  }
+  if (!drafts.length) {
+    error.value = 'Could not map job shortfall lines to parts'
+    return true
+  }
+  pickSupplierForParts(selectedParts)
+  form.lines = drafts
+  const jobCard = String(route.query.job_card || '').trim()
+  const jobId = String(route.query.job || '').trim()
+  form.notes = jobCard
+    ? `Job shortfall for ${jobCard}${jobId ? ` (#${jobId})` : ''}`
+    : 'Job shortfall reorder'
+  return true
+}
+
 async function applyReorderPrefill() {
+  const fromJob = await applyJobLinesPrefill()
+  if (fromJob) {
+    clearPrefillQuery()
+    return
+  }
   if (route.query.reorder !== '1') return
   showForm.value = true
   error.value = null
@@ -163,16 +225,7 @@ async function applyReorderPrefill() {
       return
     }
 
-    const supplierIds = [...new Set(lowParts.map((p) => p.preferred_supplier_id).filter(Boolean))] as number[]
-    if (supplierIds.length === 1) {
-      form.supplier_id = supplierIds[0]
-    } else if (supplierIds.length > 1) {
-      form.supplier_id = supplierIds[0]
-      error.value = 'Low-stock parts span multiple suppliers — review the supplier before creating the PO'
-    } else if (suppliers.value.length) {
-      form.supplier_id = suppliers.value[0].id
-    }
-
+    pickSupplierForParts(lowParts)
     form.lines = lowParts.map((p) => ({
       key: `reorder-${p.id}`,
       part_id: String(p.id),
@@ -181,10 +234,55 @@ async function applyReorderPrefill() {
     }))
     form.notes = 'Reorder from low stock'
   } finally {
-    const nextQuery = { ...route.query }
-    delete nextQuery.reorder
-    delete nextQuery.parts
-    void router.replace({ name: 'procurement', query: nextQuery })
+    clearPrefillQuery()
+  }
+}
+
+function supplierEmail(po: PurchaseOrder) {
+  return suppliers.value.find((s) => s.id === po.supplier_id)?.email || null
+}
+
+function downloadPoPdf(po: PurchaseOrder) {
+  const lines = [
+    `Supplier: ${po.supplier_name || po.supplier_id}`,
+    `Status: ${po.status}`,
+    `Ordered: ${when(po.ordered_at)}`,
+    `Expected: ${when(po.expected_at)}`,
+    po.notes ? `Notes: ${po.notes}` : '',
+    '',
+    'Lines',
+    ...po.items.map(
+      (item) =>
+        `  ${item.part_sku || item.part_id} · ${item.description} · qty ${item.quantity_ordered} · recv ${item.quantity_received} · @ ${item.unit_cost} · ${item.line_total}`,
+    ),
+    '',
+    `Subtotal ${po.currency} ${Number(po.subtotal).toLocaleString()}`,
+    `Total ${po.currency} ${Number(po.total).toLocaleString()}`,
+  ].filter((line) => line !== undefined)
+  downloadTextPdf(`${po.po_number}.pdf`, `Purchase order ${po.po_number}`, lines)
+}
+
+async function emailPo(po: PurchaseOrder) {
+  const email = supplierEmail(po)
+  if (!email) {
+    error.value = 'Supplier has no email — add one under Inventory → Suppliers'
+    return
+  }
+  const ok = await confirm({
+    title: `Email ${po.po_number}?`,
+    message: `Send this purchase order to ${po.supplier_name || 'supplier'}.`,
+    detail: email,
+    confirmLabel: 'Send email',
+  })
+  if (!ok) return
+  busyId.value = po.id
+  error.value = null
+  try {
+    await http.post(`/purchase-orders/${po.id}/email`)
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to email purchase order')
+  } finally {
+    busyId.value = null
   }
 }
 
@@ -441,6 +539,19 @@ onMounted(async () => {
             @click="toggleDetails(po)"
           >
             {{ selectedId === po.id ? 'Hide details' : 'Details / partial GRN' }}
+          </button>
+          <button class="ab-btn ab-btn-ghost" type="button" @click="downloadPoPdf(po)">
+            Download PDF
+          </button>
+          <button
+            v-if="po.status !== 'CANCELLED'"
+            class="ab-btn ab-btn-ghost"
+            type="button"
+            :disabled="busyId === po.id || !supplierEmail(po)"
+            :title="supplierEmail(po) || 'Supplier has no email'"
+            @click="emailPo(po)"
+          >
+            Email supplier
           </button>
           <button
             v-if="po.status === 'ORDERED'"

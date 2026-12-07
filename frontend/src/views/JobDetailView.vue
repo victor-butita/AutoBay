@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
 import OrderTracker from '@/components/OrderTracker.vue'
@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Part, PartReservation, Quotation, WorkOrder } from '@/types/api'
 
 const route = useRoute()
+const router = useRouter()
 const job = ref<WorkOrder | null>(null)
 const quotations = ref<Quotation[]>([])
 const reservations = ref<PartReservation[]>([])
@@ -18,6 +19,7 @@ const saving = ref(false)
 const nextStatus = ref('')
 const reason = ref('')
 const showQuoteForm = ref(false)
+const shortfallHint = ref<{ part: Part; needed: number; available: number; short: number } | null>(null)
 const reserveForm = reactive({ part_id: '' as string | number, quantity: '1' })
 
 const notes = reactive({
@@ -54,6 +56,64 @@ const nextOptions = computed(() => {
 
 function money(value: string | number) {
   return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+const selectedReservePart = computed(() =>
+  partsCatalog.value.find((p) => p.id === Number(reserveForm.part_id)) || null,
+)
+
+const reserveShortfall = computed(() => {
+  const part = selectedReservePart.value
+  if (!part) return null
+  const needed = Number(reserveForm.quantity || 0)
+  const available = Number(part.qty_available || 0)
+  if (needed <= 0 || needed <= available) return null
+  return { part, needed, available, short: needed - available }
+})
+
+function orderShortfall(part: Part, shortQty: number) {
+  if (!job.value) return
+  const qty = Math.max(1, Math.ceil(shortQty))
+  void router.push({
+    name: 'procurement',
+    query: {
+      job: String(job.value.id),
+      job_card: job.value.job_card_number,
+      lines: `${part.id}:${qty}`,
+    },
+  })
+}
+
+function orderAllJobShortfalls() {
+  if (!job.value) return
+  const lines: string[] = []
+  if (reserveShortfall.value) {
+    lines.push(`${reserveShortfall.value.part.id}:${Math.ceil(reserveShortfall.value.short)}`)
+  }
+  for (const row of reservations.value) {
+    const part = partsCatalog.value.find((p) => p.id === row.part_id)
+    if (!part) continue
+    if (part.is_low_stock || Number(part.qty_available) <= 0) {
+      const qty = Math.max(1, Number(part.min_level) || 1)
+      lines.push(`${part.id}:${qty}`)
+    }
+  }
+  const unique = [...new Set(lines)]
+  if (!unique.length && shortfallHint.value) {
+    unique.push(`${shortfallHint.value.part.id}:${Math.ceil(shortfallHint.value.short)}`)
+  }
+  if (!unique.length) {
+    error.value = 'No short parts to order for this job'
+    return
+  }
+  void router.push({
+    name: 'procurement',
+    query: {
+      job: String(job.value.id),
+      job_card: job.value.job_card_number,
+      lines: unique.join(','),
+    },
+  })
 }
 
 async function load() {
@@ -186,15 +246,37 @@ async function reservePart() {
   if (!job.value) return
   saving.value = true
   error.value = null
+  shortfallHint.value = null
+  const needed = Number(reserveForm.quantity || 1)
+  const part = selectedReservePart.value
+  if (part && needed > Number(part.qty_available)) {
+    shortfallHint.value = {
+      part,
+      needed,
+      available: Number(part.qty_available),
+      short: needed - Number(part.qty_available),
+    }
+    error.value = `Only ${part.qty_available} available for ${part.sku}. Order the shortfall or reserve less.`
+    saving.value = false
+    return
+  }
   try {
     await http.post(`/work-orders/${job.value.id}/parts/reserve`, {
       part_id: Number(reserveForm.part_id),
-      quantity: Number(reserveForm.quantity || 1),
+      quantity: needed,
     })
     reserveForm.quantity = '1'
     await load()
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to reserve part')
+    if (part && /available/i.test(error.value)) {
+      shortfallHint.value = {
+        part,
+        needed,
+        available: Number(part.qty_available),
+        short: Math.max(1, needed - Number(part.qty_available)),
+      }
+    }
   } finally {
     saving.value = false
   }
@@ -356,8 +438,20 @@ onMounted(() => void load())
           </article>
 
           <article class="ab-panel p-5">
-            <h2 class="font-display text-xl font-bold text-black">Parts for this job</h2>
-            <p class="text-sm text-black/50">Reserve from stock, then issue to the bay.</p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="font-display text-xl font-bold text-black">Parts for this job</h2>
+                <p class="text-sm text-black/50">Reserve from stock, then issue to the bay. Short stock opens a PO.</p>
+              </div>
+              <button
+                v-if="job.status === 'AWAITING_PARTS' || shortfallHint || reserveShortfall"
+                class="ab-btn ab-btn-ghost !px-3 !py-2"
+                type="button"
+                @click="orderAllJobShortfalls"
+              >
+                Order short parts
+              </button>
+            </div>
             <form class="mt-4 grid gap-2 sm:grid-cols-[1fr_100px_auto]" @submit.prevent="reservePart">
               <select v-model="reserveForm.part_id" class="ab-input" required>
                 <option v-for="part in partsCatalog" :key="part.id" :value="part.id">
@@ -367,6 +461,27 @@ onMounted(() => void load())
               <input v-model="reserveForm.quantity" class="ab-input" type="number" min="0.01" step="0.01" required />
               <button class="ab-btn ab-btn-primary" type="submit" :disabled="saving">Reserve</button>
             </form>
+            <p v-if="reserveShortfall" class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Need {{ reserveShortfall.needed }}, only {{ reserveShortfall.available }} on hand
+              (short {{ reserveShortfall.short }}).
+              <button
+                class="ml-2 font-bold text-[#8a6d1d] underline"
+                type="button"
+                @click="orderShortfall(reserveShortfall.part, reserveShortfall.short)"
+              >
+                Create PO for shortfall
+              </button>
+            </p>
+            <p v-else-if="shortfallHint" class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Short {{ shortfallHint.short }} of {{ shortfallHint.part.sku }}.
+              <button
+                class="ml-2 font-bold text-[#8a6d1d] underline"
+                type="button"
+                @click="orderShortfall(shortfallHint.part, shortfallHint.short)"
+              >
+                Create PO for shortfall
+              </button>
+            </p>
             <div class="mt-4 space-y-2">
               <div
                 v-for="row in reservations"

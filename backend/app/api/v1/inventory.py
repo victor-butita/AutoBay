@@ -303,6 +303,17 @@ def cancel_purchase_order(
     return result
 
 
+@router.post("/purchase-orders/{po_id}/email", response_model=PurchaseOrderOut)
+def email_purchase_order(
+    po_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("procurement.manage")),
+) -> PurchaseOrderOut:
+    result = inventory_service.email_purchase_order(db, po_id, actor=current_user)
+    db.commit()
+    return result
+
+
 @router.post("/purchase-orders/{po_id}/receive", response_model=GoodsReceiptOut, status_code=201)
 def receive_purchase_order(
     po_id: int,
