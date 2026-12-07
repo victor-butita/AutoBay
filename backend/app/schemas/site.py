@@ -42,6 +42,23 @@ class IntentRow(BaseModel):
     redirect: str = "/portal"
 
 
+class PublicPaymentInfo(BaseModel):
+    """Non-secret payment options shown to customers / POS helpers."""
+
+    currency: str = "KES"
+    cash_enabled: bool = True
+    bank_enabled: bool = False
+    bank_name: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_branch: Optional[str] = None
+    bank_instructions: Optional[str] = None
+    mpesa_enabled: bool = False
+    mpesa_short_code: Optional[str] = None
+    mpesa_transaction_type: Optional[str] = None
+    show_paybill_on_portal: bool = True
+
+
 class PublicSiteConfig(BaseModel):
     brand: str = "AutoBay"
     tagline: str = "Premium garage OS"
@@ -72,6 +89,7 @@ class PublicSiteConfig(BaseModel):
     slides: List[SlideRow] = Field(default_factory=list)
     offers: List[OfferRow] = Field(default_factory=list)
     intents: List[IntentRow] = Field(default_factory=list)
+    payment_info: PublicPaymentInfo = Field(default_factory=PublicPaymentInfo)
 
 
 class EmailSettingsOut(BaseModel):
@@ -97,14 +115,61 @@ class EmailSettingsUpdate(BaseModel):
     clear_password: bool = False
 
 
+class PaymentSettingsOut(BaseModel):
+    currency: str = "KES"
+    cash_enabled: bool = True
+    bank_enabled: bool = False
+    bank_name: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_branch: Optional[str] = None
+    bank_instructions: Optional[str] = None
+    mpesa_enabled: bool = False
+    mpesa_environment: str = "sandbox"
+    mpesa_consumer_key: Optional[str] = None
+    mpesa_short_code: Optional[str] = None
+    mpesa_callback_url: Optional[str] = None
+    mpesa_transaction_type: str = "CustomerPayBillOnline"
+    mpesa_account_reference_label: str = "Invoice"
+    show_paybill_on_portal: bool = True
+    consumer_secret_set: bool = False
+    passkey_set: bool = False
+    live_ready: bool = False
+
+
+class PaymentSettingsUpdate(BaseModel):
+    currency: Optional[str] = Field(default=None, max_length=8)
+    cash_enabled: Optional[bool] = None
+    bank_enabled: Optional[bool] = None
+    bank_name: Optional[str] = Field(default=None, max_length=120)
+    bank_account_name: Optional[str] = Field(default=None, max_length=150)
+    bank_account_number: Optional[str] = Field(default=None, max_length=64)
+    bank_branch: Optional[str] = Field(default=None, max_length=120)
+    bank_instructions: Optional[str] = Field(default=None, max_length=1000)
+    mpesa_enabled: Optional[bool] = None
+    mpesa_environment: Optional[str] = Field(default=None, pattern="^(sandbox|production)$")
+    mpesa_consumer_key: Optional[str] = Field(default=None, max_length=255)
+    mpesa_consumer_secret: Optional[str] = Field(default=None, max_length=255)
+    mpesa_short_code: Optional[str] = Field(default=None, max_length=32)
+    mpesa_passkey: Optional[str] = Field(default=None, max_length=255)
+    mpesa_callback_url: Optional[str] = Field(default=None, max_length=500)
+    mpesa_transaction_type: Optional[str] = Field(default=None, max_length=80)
+    mpesa_account_reference_label: Optional[str] = Field(default=None, max_length=40)
+    show_paybill_on_portal: Optional[bool] = None
+    clear_consumer_secret: bool = False
+    clear_passkey: bool = False
+
+
 class SiteSettingsAdminOut(BaseModel):
     public: PublicSiteConfig
     email: EmailSettingsOut
+    payments: PaymentSettingsOut
 
 
 class SiteSettingsUpdate(BaseModel):
     public: Optional[Dict[str, Any]] = None
     email: Optional[EmailSettingsUpdate] = None
+    payments: Optional[PaymentSettingsUpdate] = None
 
 
 class LogoUploadOut(BaseModel):

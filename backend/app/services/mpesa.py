@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 import httpx
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 
@@ -78,17 +79,16 @@ class MockMpesaProvider(MpesaProvider):
 
 
 class DarajaMpesaProvider(MpesaProvider):
-    def __init__(self) -> None:
-        settings = get_settings()
-        self.consumer_key = settings.mpesa_consumer_key
-        self.consumer_secret = settings.mpesa_consumer_secret
-        self.short_code = settings.mpesa_business_short_code
-        self.passkey = settings.mpesa_passkey
-        self.callback_url = settings.mpesa_callback_url
-        self.transaction_type = settings.mpesa_transaction_type
+    def __init__(self, runtime: Dict[str, Any]) -> None:
+        self.consumer_key = runtime["consumer_key"]
+        self.consumer_secret = runtime["consumer_secret"]
+        self.short_code = runtime["short_code"]
+        self.passkey = runtime["passkey"]
+        self.callback_url = runtime["callback_url"]
+        self.transaction_type = runtime["transaction_type"]
         base = (
             "https://sandbox.safaricom.co.ke"
-            if settings.mpesa_environment == "sandbox"
+            if runtime.get("environment") == "sandbox"
             else "https://api.safaricom.co.ke"
         )
         self.base_url = base
@@ -146,10 +146,28 @@ class DarajaMpesaProvider(MpesaProvider):
             )
 
 
-def get_mpesa_provider() -> MpesaProvider:
+def get_mpesa_provider(db: Optional[Session] = None) -> MpesaProvider:
+    if db is not None:
+        from app.services.site_service import resolve_mpesa_runtime
+
+        runtime = resolve_mpesa_runtime(db)
+        if runtime.get("configured"):
+            return DarajaMpesaProvider(runtime)
+        return MockMpesaProvider()
+
     settings = get_settings()
     if settings.mpesa_consumer_key and settings.mpesa_consumer_secret and settings.mpesa_passkey:
-        return DarajaMpesaProvider()
+        return DarajaMpesaProvider(
+            {
+                "environment": settings.mpesa_environment,
+                "consumer_key": settings.mpesa_consumer_key,
+                "consumer_secret": settings.mpesa_consumer_secret,
+                "short_code": settings.mpesa_business_short_code,
+                "passkey": settings.mpesa_passkey,
+                "callback_url": settings.mpesa_callback_url,
+                "transaction_type": settings.mpesa_transaction_type,
+            }
+        )
     return MockMpesaProvider()
 
 

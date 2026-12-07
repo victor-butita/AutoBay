@@ -23,3 +23,5 @@ class SiteSettings(Base, TimestampMixin):
     email_from_address: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     email_use_tls: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     email_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Daraja + cash/bank payment configuration (secrets masked on read)
+    payment_config: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)

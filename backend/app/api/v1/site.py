@@ -38,6 +38,7 @@ def update_site_settings(
         db,
         public=payload.public,
         email=payload.email,
+        payments=payload.payments,
         actor=current_user,
     )
     db.commit()

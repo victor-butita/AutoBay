@@ -2,11 +2,11 @@
 import { onMounted, reactive, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
-import type { EmailSettings, PublicSiteConfig, SiteSettingsAdmin } from '@/types/site'
+import type { EmailSettings, PaymentSettings, PublicSiteConfig, SiteSettingsAdmin } from '@/types/site'
 import { useSiteStore } from '@/stores/site'
 
 const site = useSiteStore()
-const tab = ref<'branding' | 'copy' | 'offers' | 'email'>('branding')
+const tab = ref<'branding' | 'copy' | 'offers' | 'email' | 'payments'>('branding')
 const loading = ref(true)
 const saving = ref(false)
 const uploading = ref(false)
@@ -54,6 +54,34 @@ const emailForm = reactive<EmailSettings & { password: string; clear_password: b
   clear_password: false,
 })
 
+const paymentForm = reactive<
+  PaymentSettings & { mpesa_consumer_secret: string; mpesa_passkey: string; clear_consumer_secret: boolean; clear_passkey: boolean }
+>({
+  currency: 'KES',
+  cash_enabled: true,
+  bank_enabled: false,
+  bank_name: '',
+  bank_account_name: '',
+  bank_account_number: '',
+  bank_branch: '',
+  bank_instructions: '',
+  mpesa_enabled: false,
+  mpesa_environment: 'sandbox',
+  mpesa_consumer_key: '',
+  mpesa_short_code: '',
+  mpesa_callback_url: '',
+  mpesa_transaction_type: 'CustomerPayBillOnline',
+  mpesa_account_reference_label: 'Invoice',
+  show_paybill_on_portal: true,
+  consumer_secret_set: false,
+  passkey_set: false,
+  live_ready: false,
+  mpesa_consumer_secret: '',
+  mpesa_passkey: '',
+  clear_consumer_secret: false,
+  clear_passkey: false,
+})
+
 function applyAdmin(data: SiteSettingsAdmin) {
   Object.assign(publicForm, structuredClone(data.public))
   Object.assign(emailForm, {
@@ -65,6 +93,21 @@ function applyAdmin(data: SiteSettingsAdmin) {
     from_name: data.email.from_name || '',
     from_address: data.email.from_address || '',
     port: data.email.port || 587,
+  })
+  Object.assign(paymentForm, {
+    ...data.payments,
+    bank_name: data.payments.bank_name || '',
+    bank_account_name: data.payments.bank_account_name || '',
+    bank_account_number: data.payments.bank_account_number || '',
+    bank_branch: data.payments.bank_branch || '',
+    bank_instructions: data.payments.bank_instructions || '',
+    mpesa_consumer_key: data.payments.mpesa_consumer_key || '',
+    mpesa_short_code: data.payments.mpesa_short_code || '',
+    mpesa_callback_url: data.payments.mpesa_callback_url || '',
+    mpesa_consumer_secret: '',
+    mpesa_passkey: '',
+    clear_consumer_secret: false,
+    clear_passkey: false,
   })
   site.publicConfig = data.public
 }
@@ -121,6 +164,44 @@ async function saveEmail() {
     notice.value = 'Email settings saved'
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save email settings')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function savePayments() {
+  saving.value = true
+  error.value = null
+  notice.value = null
+  try {
+    const { data } = await http.put<SiteSettingsAdmin>('/site/settings', {
+      payments: {
+        currency: paymentForm.currency || 'KES',
+        cash_enabled: paymentForm.cash_enabled,
+        bank_enabled: paymentForm.bank_enabled,
+        bank_name: paymentForm.bank_name || null,
+        bank_account_name: paymentForm.bank_account_name || null,
+        bank_account_number: paymentForm.bank_account_number || null,
+        bank_branch: paymentForm.bank_branch || null,
+        bank_instructions: paymentForm.bank_instructions || null,
+        mpesa_enabled: paymentForm.mpesa_enabled,
+        mpesa_environment: paymentForm.mpesa_environment,
+        mpesa_consumer_key: paymentForm.mpesa_consumer_key || null,
+        mpesa_consumer_secret: paymentForm.mpesa_consumer_secret || null,
+        mpesa_short_code: paymentForm.mpesa_short_code || null,
+        mpesa_passkey: paymentForm.mpesa_passkey || null,
+        mpesa_callback_url: paymentForm.mpesa_callback_url || null,
+        mpesa_transaction_type: paymentForm.mpesa_transaction_type,
+        mpesa_account_reference_label: paymentForm.mpesa_account_reference_label,
+        show_paybill_on_portal: paymentForm.show_paybill_on_portal,
+        clear_consumer_secret: paymentForm.clear_consumer_secret,
+        clear_passkey: paymentForm.clear_passkey,
+      },
+    })
+    applyAdmin(data)
+    notice.value = 'Payment settings saved'
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to save payment settings')
   } finally {
     saving.value = false
   }
@@ -190,7 +271,7 @@ onMounted(() => void load())
         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#b8962d]">Website control</p>
         <h1 class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">Site settings</h1>
         <p class="mt-2 max-w-2xl text-sm text-black/55">
-          Branding, landing copy, offers/discounts, and outbound email — changes apply to the public site.
+          Branding, landing copy, offers, email, and payment (Daraja / cash / bank) — changes apply live.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -200,6 +281,7 @@ onMounted(() => void load())
             ['copy', 'Copy & media'],
             ['offers', 'Offers'],
             ['email', 'Email'],
+            ['payments', 'Payments'],
           ] as const"
           :key="item[0]"
           class="ab-btn !rounded-2xl"
@@ -418,7 +500,7 @@ onMounted(() => void load())
       </form>
 
       <form
-        v-else
+        v-else-if="tab === 'email'"
         class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
         @submit.prevent="saveEmail"
       >
@@ -468,6 +550,137 @@ onMounted(() => void load())
         </p>
         <button class="ab-btn ab-btn-primary !rounded-2xl sm:col-span-2" type="submit" :disabled="saving">
           {{ saving ? 'Saving…' : 'Save email config' }}
+        </button>
+      </form>
+
+      <form
+        v-else
+        class="space-y-5"
+        @submit.prevent="savePayments"
+      >
+        <div class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2">
+          <div>
+            <label class="ab-label">Currency</label>
+            <input v-model="paymentForm.currency" class="ab-input" />
+          </div>
+          <div class="flex items-end gap-4 pb-2">
+            <label class="flex items-center gap-2 text-sm"><input v-model="paymentForm.cash_enabled" type="checkbox" /> Cash</label>
+            <label class="flex items-center gap-2 text-sm"><input v-model="paymentForm.bank_enabled" type="checkbox" /> Bank transfer</label>
+          </div>
+        </div>
+
+        <div class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2">
+          <h2 class="font-display text-xl font-semibold sm:col-span-2">Bank details</h2>
+          <div>
+            <label class="ab-label">Bank name</label>
+            <input v-model="paymentForm.bank_name" class="ab-input" :disabled="!paymentForm.bank_enabled" />
+          </div>
+          <div>
+            <label class="ab-label">Branch</label>
+            <input v-model="paymentForm.bank_branch" class="ab-input" :disabled="!paymentForm.bank_enabled" />
+          </div>
+          <div>
+            <label class="ab-label">Account name</label>
+            <input v-model="paymentForm.bank_account_name" class="ab-input" :disabled="!paymentForm.bank_enabled" />
+          </div>
+          <div>
+            <label class="ab-label">Account number</label>
+            <input v-model="paymentForm.bank_account_number" class="ab-input" :disabled="!paymentForm.bank_enabled" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="ab-label">Customer instructions</label>
+            <textarea
+              v-model="paymentForm.bank_instructions"
+              class="ab-input min-h-20"
+              :disabled="!paymentForm.bank_enabled"
+              placeholder="Use invoice number as narration…"
+            />
+          </div>
+        </div>
+
+        <div class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2">
+          <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-xl font-semibold">M-Pesa Daraja</h2>
+              <p class="text-xs text-black/45">STK Push credentials from Safaricom Daraja portal.</p>
+            </div>
+            <span
+              class="rounded-full px-3 py-1 text-xs font-semibold"
+              :class="paymentForm.live_ready ? 'bg-emerald-50 text-emerald-800' : 'bg-[#f7f3e8] text-black/55'"
+            >
+              {{ paymentForm.live_ready ? 'Live ready' : 'Mock / incomplete' }}
+            </span>
+          </div>
+          <label class="flex items-center gap-2 text-sm sm:col-span-2">
+            <input v-model="paymentForm.mpesa_enabled" type="checkbox" />
+            Enable M-Pesa STK
+          </label>
+          <div>
+            <label class="ab-label">Environment</label>
+            <select v-model="paymentForm.mpesa_environment" class="ab-input">
+              <option value="sandbox">Sandbox</option>
+              <option value="production">Production</option>
+            </select>
+          </div>
+          <div>
+            <label class="ab-label">Transaction type</label>
+            <select v-model="paymentForm.mpesa_transaction_type" class="ab-input">
+              <option value="CustomerPayBillOnline">PayBill</option>
+              <option value="CustomerBuyGoodsOnline">Till / Buy Goods</option>
+            </select>
+          </div>
+          <div>
+            <label class="ab-label">Business short code</label>
+            <input v-model="paymentForm.mpesa_short_code" class="ab-input" placeholder="Paybill / Till" />
+          </div>
+          <div>
+            <label class="ab-label">Consumer key</label>
+            <input v-model="paymentForm.mpesa_consumer_key" class="ab-input" />
+          </div>
+          <div>
+            <label class="ab-label">Consumer secret</label>
+            <input
+              v-model="paymentForm.mpesa_consumer_secret"
+              class="ab-input"
+              type="password"
+              :placeholder="paymentForm.consumer_secret_set ? 'Leave blank to keep current' : 'Consumer secret'"
+            />
+          </div>
+          <div>
+            <label class="ab-label">Passkey</label>
+            <input
+              v-model="paymentForm.mpesa_passkey"
+              class="ab-input"
+              type="password"
+              :placeholder="paymentForm.passkey_set ? 'Leave blank to keep current' : 'Lipa Na M-Pesa passkey'"
+            />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="ab-label">Callback URL</label>
+            <input v-model="paymentForm.mpesa_callback_url" class="ab-input" placeholder="https://your-domain/api/v1/payments/mpesa/callback" />
+          </div>
+          <div>
+            <label class="ab-label">Account reference label</label>
+            <input v-model="paymentForm.mpesa_account_reference_label" class="ab-input" />
+          </div>
+          <div class="flex flex-col gap-2 pb-1">
+            <label class="flex items-center gap-2 text-sm">
+              <input v-model="paymentForm.show_paybill_on_portal" type="checkbox" />
+              Show short code on customer portal
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input v-model="paymentForm.clear_consumer_secret" type="checkbox" />
+              Clear stored consumer secret
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input v-model="paymentForm.clear_passkey" type="checkbox" />
+              Clear stored passkey
+            </label>
+          </div>
+        </div>
+
+        <button class="ab-btn ab-btn-primary !rounded-2xl" type="submit" :disabled="saving">
+          {{ saving ? 'Saving…' : 'Save payment config' }}
         </button>
       </form>
     </template>

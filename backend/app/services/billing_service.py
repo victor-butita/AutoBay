@@ -514,7 +514,7 @@ def initiate_mpesa_stk(db: Session, invoice_id: int, payload: MpesaStkIn, *, act
     db.add(payment)
     db.flush()
 
-    provider = get_mpesa_provider()
+    provider = get_mpesa_provider(db)
     result = provider.stk_push(
         amount=int(amount),
         phone=phone,

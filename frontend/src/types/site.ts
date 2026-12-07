@@ -63,6 +63,7 @@ export interface PublicSiteConfig {
   slides: SlideRow[]
   offers: OfferRow[]
   intents: IntentRow[]
+  payment_info?: PublicPaymentInfo
 }
 
 export interface EmailSettings {
@@ -76,7 +77,45 @@ export interface EmailSettings {
   password_set: boolean
 }
 
+export interface PublicPaymentInfo {
+  currency: string
+  cash_enabled: boolean
+  bank_enabled: boolean
+  bank_name?: string | null
+  bank_account_name?: string | null
+  bank_account_number?: string | null
+  bank_branch?: string | null
+  bank_instructions?: string | null
+  mpesa_enabled: boolean
+  mpesa_short_code?: string | null
+  mpesa_transaction_type?: string | null
+  show_paybill_on_portal: boolean
+}
+
+export interface PaymentSettings {
+  currency: string
+  cash_enabled: boolean
+  bank_enabled: boolean
+  bank_name?: string | null
+  bank_account_name?: string | null
+  bank_account_number?: string | null
+  bank_branch?: string | null
+  bank_instructions?: string | null
+  mpesa_enabled: boolean
+  mpesa_environment: string
+  mpesa_consumer_key?: string | null
+  mpesa_short_code?: string | null
+  mpesa_callback_url?: string | null
+  mpesa_transaction_type: string
+  mpesa_account_reference_label: string
+  show_paybill_on_portal: boolean
+  consumer_secret_set: boolean
+  passkey_set: boolean
+  live_ready: boolean
+}
+
 export interface SiteSettingsAdmin {
   public: PublicSiteConfig
   email: EmailSettings
+  payments: PaymentSettings
 }
