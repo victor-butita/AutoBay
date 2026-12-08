@@ -64,6 +64,15 @@ class PublicPaymentInfo(BaseModel):
     show_paybill_on_portal: bool = True
 
 
+class LoaderSettings(BaseModel):
+    """Global branded loading overlay (staff + customer)."""
+
+    style: str = Field(default="bay", pattern="^(bay|ring|bars)$")
+    message: str = Field(default="Opening the bay…", max_length=120)
+    accent: str = Field(default="#d4af37", max_length=20)
+    show_brand: bool = True
+
+
 class PublicSiteConfig(BaseModel):
     brand: str = "AutoBay"
     tagline: str = "Premium garage OS"
@@ -95,6 +104,7 @@ class PublicSiteConfig(BaseModel):
     offers: List[OfferRow] = Field(default_factory=list)
     intents: List[IntentRow] = Field(default_factory=list)
     payment_info: PublicPaymentInfo = Field(default_factory=PublicPaymentInfo)
+    loader: LoaderSettings = Field(default_factory=LoaderSettings)
 
 
 class EmailSettingsOut(BaseModel):

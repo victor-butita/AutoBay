@@ -3,10 +3,12 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import PageHero from '@/components/ui/PageHero.vue'
 import type { Customer, Vehicle } from '@/types/api'
 
 const route = useRoute()
+const toast = useToast()
 const customer = ref<Customer | null>(null)
 const vehicles = ref<Vehicle[]>([])
 const error = ref<string | null>(null)
@@ -66,8 +68,10 @@ async function addVehicle() {
       current_mileage: '',
     })
     await load()
+    toast.success('Vehicle registered')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to register vehicle')
+    toast.error(error.value)
   }
 }
 

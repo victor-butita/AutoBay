@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
+import { useLoader } from '@/composables/useLoader'
 import type { ApiError, TokenResponse } from '@/types/api'
 
 const ACCESS_KEY = 'autobay_access_token'
@@ -25,6 +26,15 @@ export const http = axios.create({
   },
 })
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** Skip the global AutoBay loader for this request */
+    skipLoader?: boolean
+  }
+}
+
+const loader = useLoader()
+
 http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = tokenStorage.getAccess()
   if (token) {
@@ -33,6 +43,9 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
     // Let the browser set multipart boundary.
     delete config.headers['Content-Type']
+  }
+  if (!config.skipLoader) {
+    loader.show()
   }
   return config
 })
@@ -43,9 +56,11 @@ async function refreshAccessToken(): Promise<string | null> {
   const refresh = tokenStorage.getRefresh()
   if (!refresh) return null
   try {
-    const { data } = await axios.post<TokenResponse>('/api/v1/auth/refresh', {
-      refresh_token: refresh,
-    })
+    const { data } = await axios.post<TokenResponse>(
+      '/api/v1/auth/refresh',
+      { refresh_token: refresh },
+      { skipLoader: true },
+    )
     tokenStorage.setTokens(data)
     return data.access_token
   } catch {
@@ -54,10 +69,20 @@ async function refreshAccessToken(): Promise<string | null> {
   }
 }
 
+function endLoader(config?: InternalAxiosRequestConfig) {
+  if (config && !config.skipLoader) {
+    loader.hide()
+  }
+}
+
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    endLoader(response.config)
+    return response
+  },
   async (error: AxiosError<ApiError>) => {
     const original = error.config
+    endLoader(original)
     if (!original || error.response?.status !== 401 || (original as { _retry?: boolean })._retry) {
       return Promise.reject(error)
     }

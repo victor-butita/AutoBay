@@ -65,3 +65,4 @@ Thumbs.db
 # Test / coverage artefacts
 coverage/
 .nyc_output/
+frontend/autobay-frontend-dist.zip

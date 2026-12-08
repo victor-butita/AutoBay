@@ -45,6 +45,15 @@ export interface IntentRow {
   redirect: string
 }
 
+export type LoaderStyle = 'bay' | 'ring' | 'bars'
+
+export interface LoaderSettings {
+  style: LoaderStyle
+  message: string
+  accent: string
+  show_brand: boolean
+}
+
 export interface PublicSiteConfig {
   brand: string
   tagline: string
@@ -72,6 +81,7 @@ export interface PublicSiteConfig {
   offers: OfferRow[]
   intents: IntentRow[]
   payment_info?: PublicPaymentInfo
+  loader?: LoaderSettings
 }
 
 export interface EmailSettings {

@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 
 interface Invoice {
@@ -19,6 +20,7 @@ interface Invoice {
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
 const invoice = ref<Invoice | null>(null)
 const loading = ref(true)
 const saving = ref(false)
@@ -50,9 +52,11 @@ async function payStk() {
       amount: Number(form.amount || invoice.value.balance_due),
     })
     error.value = 'STK prompt sent. Payment will show as paid after M-Pesa confirmation.'
+    toast.success('M-Pesa prompt sent — check your phone')
     await load()
   } catch (err) {
     error.value = getErrorMessage(err, 'STK failed')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }

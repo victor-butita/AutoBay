@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import {
   findOfferByQuery,
@@ -18,6 +19,7 @@ import type { OfferRow } from '@/types/site'
 const route = useRoute()
 const router = useRouter()
 const site = useSiteStore()
+const toast = useToast()
 
 const items = ref<Appointment[]>([])
 const slots = ref<AvailabilitySlot[]>([])
@@ -132,8 +134,10 @@ async function requestAppointment() {
     form.customer_notes = ''
     clearDeal()
     await load()
+    toast.success('Appointment requested')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to request appointment')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }

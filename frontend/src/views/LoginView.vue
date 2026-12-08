@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import BrandMark from '@/components/BrandMark.vue'
 import {
   countdownParts,
@@ -20,6 +21,7 @@ import type { OfferRow } from '@/types/site'
 type Mode = 'login' | 'register'
 
 const auth = useAuthStore()
+const toast = useToast()
 const site = useSiteStore()
 const router = useRouter()
 const route = useRoute()
@@ -239,10 +241,12 @@ async function onRegister() {
       full_name: registerForm.full_name.trim(),
       phone,
     })
-    await auth.login(registerForm.email.trim(), registerForm.password)
+    await auth.login(registerForm.email.trim(), registerForm.password, { quiet: true })
+    toast.success('Account created — you’re signed in', 'Welcome')
     await goAfterAuth()
   } catch (err) {
     localError.value = getErrorMessage(err, 'Unable to create account')
+    toast.error(localError.value, 'Registration failed')
   }
 }
 

@@ -2,11 +2,15 @@
 import { onMounted, reactive, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useLoader } from '@/composables/useLoader'
+import { useToast } from '@/composables/useToast'
 import type { EmailSettings, PaymentSettings, PublicSiteConfig, SiteSettingsAdmin } from '@/types/site'
 import { useSiteStore } from '@/stores/site'
 
 const site = useSiteStore()
-const tab = ref<'branding' | 'copy' | 'offers' | 'email' | 'payments'>('branding')
+const toast = useToast()
+const loaderApi = useLoader()
+const tab = ref<'branding' | 'copy' | 'offers' | 'loader' | 'email' | 'payments'>('branding')
 const loading = ref(true)
 const saving = ref(false)
 const uploading = ref(false)
@@ -39,6 +43,12 @@ const publicForm = reactive<PublicSiteConfig>({
   slides: [],
   offers: [],
   intents: [],
+  loader: {
+    style: 'bay',
+    message: 'Opening the bay…',
+    accent: '#d4af37',
+    show_brand: true,
+  },
 })
 
 const emailForm = reactive<EmailSettings & { password: string; clear_password: boolean }>({
@@ -84,6 +94,14 @@ const paymentForm = reactive<
 
 function applyAdmin(data: SiteSettingsAdmin) {
   Object.assign(publicForm, structuredClone(data.public))
+  if (!publicForm.loader) {
+    publicForm.loader = {
+      style: 'bay',
+      message: 'Opening the bay…',
+      accent: '#d4af37',
+      show_brand: true,
+    }
+  }
   Object.assign(emailForm, {
     ...data.email,
     password: '',
@@ -135,11 +153,26 @@ async function savePublic() {
     })
     applyAdmin(data)
     notice.value = 'Site content saved'
+    toast.success('Site content saved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save site settings')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
+}
+
+async function previewLoader() {
+  site.publicConfig = {
+    ...(site.publicConfig || publicForm),
+    ...publicForm,
+    loader: { ...publicForm.loader! },
+  }
+  await loaderApi.wrap(
+    () => new Promise((resolve) => setTimeout(resolve, 1600)),
+    publicForm.loader?.message || 'Opening the bay…',
+  )
+  toast.info('Loader preview finished', 'Preview')
 }
 
 async function saveEmail() {
@@ -162,8 +195,10 @@ async function saveEmail() {
     })
     applyAdmin(data)
     notice.value = 'Email settings saved'
+    toast.success('Email settings saved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save email settings')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -200,8 +235,10 @@ async function savePayments() {
     })
     applyAdmin(data)
     notice.value = 'Payment settings saved'
+    toast.success('Payment settings saved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save payment settings')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -221,8 +258,10 @@ async function onLogoSelected(event: Event) {
     publicForm.logo_url = data.logo_url
     site.publicConfig = data.public
     notice.value = 'Logo updated'
+    toast.success('Logo updated')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to upload logo')
+    toast.error(error.value)
   } finally {
     uploading.value = false
     input.value = ''
@@ -286,6 +325,7 @@ onMounted(() => void load())
             ['branding', 'Branding'],
             ['copy', 'Copy & media'],
             ['offers', 'Offers'],
+            ['loader', 'Loader'],
             ['email', 'Email'],
             ['payments', 'Payments'],
           ] as const"
@@ -371,6 +411,50 @@ onMounted(() => void load())
         <button class="ab-btn ab-btn-primary !rounded-2xl sm:col-span-2" type="submit" :disabled="saving">
           {{ saving ? 'Saving…' : 'Save branding & contact' }}
         </button>
+      </form>
+
+      <form
+        v-else-if="tab === 'loader' && publicForm.loader"
+        class="grid gap-4 rounded-[1.25rem] border border-[#e8dfc4] bg-white p-5 sm:grid-cols-2"
+        @submit.prevent="savePublic"
+      >
+        <div class="sm:col-span-2">
+          <p class="font-display text-xl font-semibold">Global loading screen</p>
+          <p class="mt-1 text-sm text-black/50">
+            Shown on every API load for staff and customers. Pick a style that matches your garage.
+          </p>
+        </div>
+        <div>
+          <label class="ab-label">Animation style</label>
+          <select v-model="publicForm.loader.style" class="ab-input">
+            <option value="bay">Bay pulse (garage door)</option>
+            <option value="ring">Gold ring</option>
+            <option value="bars">Service bars</option>
+          </select>
+        </div>
+        <div>
+          <label class="ab-label">Accent colour</label>
+          <div class="flex gap-2">
+            <input v-model="publicForm.loader.accent" class="ab-input" type="color" />
+            <input v-model="publicForm.loader.accent" class="ab-input" placeholder="#d4af37" />
+          </div>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="ab-label">Loading message</label>
+          <input v-model="publicForm.loader.message" class="ab-input" maxlength="120" />
+        </div>
+        <label class="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
+          <input v-model="publicForm.loader.show_brand" type="checkbox" class="rounded border-[#e8dfc4]" />
+          Show brand name on the loader
+        </label>
+        <div class="flex flex-wrap gap-2 sm:col-span-2">
+          <button class="ab-btn ab-btn-ghost !rounded-2xl" type="button" @click="previewLoader">
+            Preview loader
+          </button>
+          <button class="ab-btn ab-btn-primary !rounded-2xl" type="submit" :disabled="saving">
+            {{ saving ? 'Saving…' : 'Save loader' }}
+          </button>
+        </div>
       </form>
 
       <form

@@ -6,6 +6,7 @@ import { getErrorMessage, http } from '@/api/http'
 import PageHero from '@/components/ui/PageHero.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
 import type { Part, PurchaseOrder, Supplier } from '@/types/api'
 import { downloadTextPdf } from '@/utils/downloadPdf'
 
@@ -21,6 +22,7 @@ type ReceiveQtyMap = Record<number, string>
 const route = useRoute()
 const router = useRouter()
 const { confirm } = useConfirm()
+const toast = useToast()
 
 const orders = ref<PurchaseOrder[]>([])
 const parts = ref<Part[]>([])
@@ -277,8 +279,10 @@ async function emailPo(po: PurchaseOrder) {
   error.value = null
   try {
     await http.post(`/purchase-orders/${po.id}/email`)
+    toast.success(`Purchase order emailed to ${email}`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to email purchase order')
+    toast.error(error.value)
   } finally {
     busyId.value = null
   }
@@ -309,8 +313,10 @@ async function createPo() {
     form.expected_at = ''
     form.lines = [newLine(parts.value[0])]
     await load()
+    toast.success('Purchase order created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create purchase order')
+    toast.error(error.value)
   }
 }
 
@@ -346,8 +352,10 @@ async function receivePartial(po: PurchaseOrder) {
     await load()
     const refreshed = orders.value.find((o) => o.id === po.id)
     if (refreshed) toggleDetails(refreshed)
+    toast.success('Goods received')
   } catch (err) {
     error.value = getErrorMessage(err, 'GRN failed')
+    toast.error(error.value)
   } finally {
     busyId.value = null
   }
@@ -366,8 +374,10 @@ async function receiveAll(po: PurchaseOrder) {
         })),
     })
     await load()
+    toast.success('All outstanding lines received')
   } catch (err) {
     error.value = getErrorMessage(err, 'GRN failed')
+    toast.error(error.value)
   } finally {
     busyId.value = null
   }
@@ -388,8 +398,10 @@ async function cancelPo(po: PurchaseOrder) {
     await http.post(`/purchase-orders/${po.id}/cancel`)
     await load()
     if (selectedId.value === po.id) selectedId.value = null
+    toast.success(`${po.po_number} cancelled`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to cancel purchase order')
+    toast.error(error.value)
   } finally {
     busyId.value = null
   }

@@ -4,12 +4,14 @@ import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
 import type { WorkOrder, WorkshopBoardResponse } from '@/types/api'
 
 type StaffOption = { id: number; full_name: string }
 
 const router = useRouter()
 const { confirm } = useConfirm()
+const toast = useToast()
 const columns = ref<Record<string, WorkOrder[]>>({})
 const staff = ref<StaffOption[]>([])
 const loading = ref(true)
@@ -130,8 +132,10 @@ async function archiveJob(job: WorkOrder, event: Event) {
   try {
     await http.post('/work-orders/bulk-archive', { ids: [job.id] })
     await loadBoard()
+    toast.success(`${job.job_card_number} archived`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to archive job')
+    toast.error(error.value)
   } finally {
     actionBusyId.value = null
   }
@@ -152,8 +156,10 @@ async function deleteJob(job: WorkOrder, event: Event) {
   try {
     await http.delete(`/work-orders/${job.id}`)
     await loadBoard()
+    toast.success(`${job.job_card_number} deleted`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to delete job')
+    toast.error(error.value)
   } finally {
     actionBusyId.value = null
   }

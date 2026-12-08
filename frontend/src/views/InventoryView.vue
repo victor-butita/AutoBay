@@ -6,12 +6,14 @@ import { getErrorMessage, http } from '@/api/http'
 import ListLifecycleBar from '@/components/ui/ListLifecycleBar.vue'
 import PageHero from '@/components/ui/PageHero.vue'
 import { useLifecycleActions } from '@/composables/useLifecycleActions'
+import { useToast } from '@/composables/useToast'
 import { useListSelection } from '@/composables/useListSelection'
 import type { Part, StockMovement, Supplier } from '@/types/api'
 
 type Tab = 'catalogue' | 'movements' | 'suppliers'
 
 const router = useRouter()
+const toast = useToast()
 const tab = ref<Tab>('catalogue')
 const parts = ref<Part[]>([])
 const suppliers = ref<Supplier[]>([])
@@ -228,8 +230,10 @@ async function createPart() {
       preferred_supplier_id: '',
     })
     await load()
+    toast.success('Part created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create part')
+    toast.error(error.value)
   }
 }
 
@@ -247,8 +251,10 @@ async function createSupplier() {
     showSupplierForm.value = false
     Object.assign(supplierForm, { name: '', contact_name: '', phone: '', email: '', city: '', notes: '' })
     await load()
+    toast.success('Supplier created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create supplier')
+    toast.error(error.value)
   }
 }
 
@@ -281,8 +287,10 @@ async function saveEdit() {
     })
     editingPart.value = null
     await load()
+    toast.success('Part updated')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update part')
+    toast.error(error.value)
   } finally {
     actionBusy.value = false
   }
@@ -310,8 +318,10 @@ async function saveAdjust() {
     adjustingPart.value = null
     await load()
     if (tab.value === 'movements') await loadMovements()
+    toast.success('Stock adjusted')
   } catch (err) {
     error.value = getErrorMessage(err, 'Stock adjustment failed')
+    toast.error(error.value)
   } finally {
     actionBusy.value = false
   }
@@ -361,8 +371,10 @@ async function saveSupplierEdit() {
     })
     editingSupplier.value = null
     await load()
+    toast.success('Supplier updated')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update supplier')
+    toast.error(error.value)
   } finally {
     actionBusy.value = false
   }

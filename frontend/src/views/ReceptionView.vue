@@ -3,9 +3,11 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import type { Customer, CustomerListResponse, Vehicle, WorkOrder } from '@/types/api'
 
 const router = useRouter()
+const toast = useToast()
 const step = ref(1)
 const error = ref<string | null>(null)
 const submitting = ref(false)
@@ -97,8 +99,10 @@ async function submitReception() {
     })
     created.value = data
     step.value = 5
+    toast.success(`Job card ${data.job_card_number} created`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Could not create job card')
+    toast.error(error.value)
   } finally {
     submitting.value = false
   }

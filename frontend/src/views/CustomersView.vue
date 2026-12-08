@@ -6,10 +6,12 @@ import { getErrorMessage, http } from '@/api/http'
 import ListLifecycleBar from '@/components/ui/ListLifecycleBar.vue'
 import PageHero from '@/components/ui/PageHero.vue'
 import { useLifecycleActions } from '@/composables/useLifecycleActions'
+import { useToast } from '@/composables/useToast'
 import { useListSelection } from '@/composables/useListSelection'
 import type { Customer, CustomerListResponse } from '@/types/api'
 
 const router = useRouter()
+const toast = useToast()
 const items = ref<Customer[]>([])
 const total = ref(0)
 const search = ref('')
@@ -79,9 +81,11 @@ async function createCustomer() {
     })
     showForm.value = false
     Object.assign(form, { first_name: '', last_name: '', phone: '', email: '', city: '', notes: '' })
+    toast.success('Customer created')
     await router.push({ name: 'customer-detail', params: { id: data.id } })
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create customer')
+    toast.error(error.value)
   }
 }
 

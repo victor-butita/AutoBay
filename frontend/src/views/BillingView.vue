@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import {
   downloadReceiptHtml,
@@ -115,6 +116,7 @@ const TENDERS: Array<{ id: TenderMethod; label: string; hint: string; tone: stri
   { id: 'BANK_TRANSFER', label: 'Bank', hint: 'Transfer', tone: 'bank' },
 ]
 
+const toast = useToast()
 const search = ref('')
 const searching = ref(false)
 const busy = ref(false)
@@ -335,8 +337,10 @@ async function issueInvoice() {
     mpesaPhone.value = data.customer_phone || session.value.customer_phone || ''
     stage.value = 'pay'
     await loadOpenInvoices()
+    toast.success(`Invoice ${data.invoice_number} issued`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Could not issue invoice')
+    toast.error(error.value)
   } finally {
     busy.value = false
   }
@@ -476,8 +480,10 @@ async function chargeCashOrCard() {
     receiptPayment.value = data.payment
     await loadOpenInvoices()
     afterPaid()
+    toast.success('Payment recorded')
   } catch (err) {
     error.value = getErrorMessage(err, 'Payment failed')
+    toast.error(error.value)
   } finally {
     busy.value = false
   }
@@ -500,8 +506,10 @@ async function startMpesa() {
     pendingPayment.value = data
     stage.value = 'mpesa_pending'
     startPoll(data.id)
+    toast.success('M-Pesa prompt sent — check your phone')
   } catch (err) {
     error.value = getErrorMessage(err, 'STK push failed')
+    toast.error(error.value)
   } finally {
     busy.value = false
   }
@@ -526,9 +534,11 @@ async function pollPayment(paymentId: number) {
       await refreshInvoice()
       await loadOpenInvoices()
       afterPaid()
+      toast.success('M-Pesa payment confirmed')
     } else if (data.status === 'FAILED') {
       stopPoll()
       error.value = 'M-Pesa payment failed or was cancelled'
+      toast.error(error.value)
       stage.value = 'pay'
     }
   } catch {
@@ -551,13 +561,16 @@ async function confirmSandboxCallback(success = true) {
       await refreshInvoice()
       await loadOpenInvoices()
       afterPaid()
+      toast.success('M-Pesa payment confirmed')
     } else {
       stopPoll()
       error.value = 'Customer cancelled on phone'
+      toast.error(error.value)
       stage.value = 'pay'
     }
   } catch (err) {
     error.value = getErrorMessage(err, 'Could not confirm payment')
+    toast.error(error.value)
   } finally {
     busy.value = false
   }

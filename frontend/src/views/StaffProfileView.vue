@@ -2,10 +2,12 @@
 import { onMounted, reactive, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import type { UserMe } from '@/types/api'
 
 const auth = useAuthStore()
+const toast = useToast()
 const loading = ref(true)
 const saving = ref(false)
 const pwdSaving = ref(false)
@@ -52,8 +54,10 @@ async function saveProfile() {
     })
     await auth.fetchMe()
     notice.value = 'Profile saved'
+    toast.success('Profile saved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save profile')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -76,8 +80,10 @@ async function changePassword() {
     password.new_password = ''
     password.confirm = ''
     notice.value = 'Password updated'
+    toast.success('Password updated')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to change password')
+    toast.error(error.value)
   } finally {
     pwdSaving.value = false
   }

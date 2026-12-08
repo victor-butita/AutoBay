@@ -3,8 +3,10 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
+const toast = useToast()
 const loading = ref(false)
 const error = ref<string | null>(null)
 const message = ref<string | null>(null)
@@ -24,8 +26,10 @@ async function onSubmit() {
     }>('/auth/forgot-password', { email: form.email.trim() })
     message.value = data.message
     resetUrl.value = data.reset_url || null
+    toast.success(data.message || 'Check your email for reset instructions')
   } catch (err) {
     error.value = getErrorMessage(err, 'Unable to start password reset')
+    toast.error(error.value)
   } finally {
     loading.value = false
   }

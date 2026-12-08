@@ -2,6 +2,7 @@ import { ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
 
 type Visibility = 'active' | 'archived' | 'all'
 
@@ -19,6 +20,7 @@ export function useLifecycleActions(opts: {
   errorRef?: { value: string | null }
 }) {
   const { confirm } = useConfirm()
+  const toast = useToast()
   const busy = ref(false)
   const visibility = ref<Visibility>('active')
 
@@ -48,15 +50,28 @@ export function useLifecycleActions(opts: {
     if (opts.errorRef) opts.errorRef.value = null
     try {
       const { data } = await http.post<BulkResult>(path, { ids })
-      if (data.failed?.length && opts.errorRef) {
+      const okCount = data.succeeded?.length ?? 0
+      const failCount = data.failed?.length ?? 0
+      if (failCount && opts.errorRef) {
         opts.errorRef.value = data.failed
           .slice(0, 3)
           .map((f) => `#${f.id}: ${f.detail || 'failed'}`)
           .join(' · ')
       }
+      if (failCount && !okCount) {
+        toast.error(`Could not ${kind} the selected ${noun}`, 'Action failed')
+      } else if (failCount) {
+        toast.warning(`${okCount} succeeded, ${failCount} failed`, 'Partial success')
+      } else {
+        const done =
+          kind === 'archive' ? 'Archived' : kind === 'unarchive' ? 'Restored' : 'Deleted'
+        toast.success(`${done} ${okCount} ${noun}`)
+      }
       await opts.onDone()
     } catch (err) {
-      if (opts.errorRef) opts.errorRef.value = getErrorMessage(err, `Failed to ${kind}`)
+      const msg = getErrorMessage(err, `Failed to ${kind}`)
+      if (opts.errorRef) opts.errorRef.value = msg
+      toast.error(msg)
     } finally {
       busy.value = false
     }

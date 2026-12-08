@@ -74,6 +74,12 @@ export const garage: PublicSiteConfig = {
     },
   ],
   offers: [],
+  loader: {
+    style: 'bay',
+    message: 'Opening the bay…',
+    accent: '#d4af37',
+    show_brand: true,
+  },
   intents: [
     {
       title: 'Book a service',

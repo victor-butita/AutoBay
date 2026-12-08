@@ -2,6 +2,8 @@
 import { onMounted } from 'vue'
 
 import ConfirmHost from '@/components/ui/ConfirmHost.vue'
+import LoaderHost from '@/components/ui/LoaderHost.vue'
+import ToastHost from '@/components/ui/ToastHost.vue'
 import PwaInstallPrompt from '@/components/PwaInstallPrompt.vue'
 import { useSiteStore } from '@/stores/site'
 
@@ -18,4 +20,6 @@ onMounted(() => {
   <RouterView />
   <PwaInstallPrompt />
   <ConfirmHost />
+  <ToastHost />
+  <LoaderHost />
 </template>

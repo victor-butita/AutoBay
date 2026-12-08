@@ -20,7 +20,7 @@ export const useSiteStore = defineStore('site', () => {
     loading.value = true
     error.value = null
     try {
-      const { data } = await http.get<PublicSiteConfig>('/site/public')
+      const { data } = await http.get<PublicSiteConfig>('/site/public', { skipLoader: true })
       publicConfig.value = data
       return data
     } catch (err) {

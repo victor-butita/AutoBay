@@ -3,12 +3,14 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import OrderTracker from '@/components/OrderTracker.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Part, PartReservation, Quotation, WorkOrder } from '@/types/api'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
 const job = ref<WorkOrder | null>(null)
 const quotations = ref<Quotation[]>([])
 const reservations = ref<PartReservation[]>([])
@@ -149,8 +151,10 @@ async function saveNotes() {
   try {
     const { data } = await http.patch<WorkOrder>(`/work-orders/${job.value.id}`, notes)
     job.value = data
+    toast.success('Notes saved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to save notes')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -168,8 +172,10 @@ async function moveStatus() {
     job.value = data
     reason.value = ''
     nextStatus.value = nextOptions.value[0] || ''
+    toast.success(`Status updated to ${data.status.replaceAll('_', ' ').toLowerCase()}`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Status update failed')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -209,8 +215,10 @@ async function createQuotation() {
       { line_type: 'LABOUR', description: '', quantity: '1', unit_price: '', tax_rate: '16' },
     ]
     await load()
+    toast.success('Quotation created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create quotation')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -222,8 +230,10 @@ async function sendQuotation(id: number) {
   try {
     await http.post(`/quotations/${id}/send`)
     await load()
+    toast.success('Quotation sent')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to send quotation')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -235,8 +245,10 @@ async function decideQuotation(id: number, decision: 'APPROVED' | 'REJECTED') {
   try {
     await http.post(`/quotations/${id}/decide`, { decision })
     await load()
+    toast.success(decision === 'APPROVED' ? 'Quotation approved' : 'Quotation rejected')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to record decision')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -267,8 +279,10 @@ async function reservePart() {
     })
     reserveForm.quantity = '1'
     await load()
+    toast.success('Part reserved')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to reserve part')
+    toast.error(error.value)
     if (part && /available/i.test(error.value)) {
       shortfallHint.value = {
         part,
@@ -288,8 +302,10 @@ async function issueReservation(id: number) {
   try {
     await http.post(`/part-reservations/${id}/issue`, {})
     await load()
+    toast.success('Part issued')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to issue part')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -301,8 +317,10 @@ async function releaseReservation(id: number) {
   try {
     await http.post(`/part-reservations/${id}/release`)
     await load()
+    toast.success('Reservation released')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to release reservation')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }

@@ -2,9 +2,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { AvailabilitySlot } from '@/types/api'
 
+const toast = useToast()
 const slots = ref<AvailabilitySlot[]>([])
 const loading = ref(true)
 const saving = ref(false)
@@ -68,8 +70,10 @@ async function publishBulk() {
       label_prefix: bulk.label_prefix || 'Bay queue',
     })
     await load()
+    toast.success('Day queue published')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to publish day queue')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -92,8 +96,10 @@ async function publishSingle() {
     single.label = ''
     single.notes = ''
     await load()
+    toast.success('Slot created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create slot')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -104,8 +110,10 @@ async function setStatus(slot: AvailabilitySlot, status: 'OPEN' | 'CLOSED') {
   try {
     await http.patch(`/queues/slots/${slot.id}`, { status })
     await load()
+    toast.success(status === 'OPEN' ? 'Slot opened' : 'Slot closed')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update slot')
+    toast.error(error.value)
   }
 }
 

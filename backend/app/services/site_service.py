@@ -66,6 +66,12 @@ DEFAULT_PUBLIC: Dict[str, Any] = {
     "section_contact_note": (
         "After-hours drop-off: call the workshop line. Keys go in the secure box at reception."
     ),
+    "loader": {
+        "style": "bay",
+        "message": "Opening the bay…",
+        "accent": "#d4af37",
+        "show_brand": True,
+    },
     "hours": [
         {"day": "Mon – Fri", "time": "7:30 AM – 6:00 PM"},
         {"day": "Saturday", "time": "8:00 AM – 3:00 PM"},
@@ -186,6 +192,9 @@ def ensure_site_settings(db: Session) -> None:
 
 def _normalize_public(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     merged = {**DEFAULT_PUBLIC, **(raw or {})}
+    default_loader = dict(DEFAULT_PUBLIC.get("loader") or {})
+    incoming_loader = (raw or {}).get("loader") if isinstance((raw or {}).get("loader"), dict) else {}
+    merged["loader"] = {**default_loader, **(incoming_loader or {})}
     for key in ("services", "intents"):
         items = merged.get(key) or []
         fixed = []

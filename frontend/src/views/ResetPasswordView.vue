@@ -3,8 +3,10 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
+const toast = useToast()
 const router = useRouter()
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -32,8 +34,10 @@ async function onSubmit() {
       new_password: form.new_password,
     })
     done.value = true
+    toast.success('Password updated')
   } catch (err) {
     error.value = getErrorMessage(err, 'Unable to reset password')
+    toast.error(error.value)
   } finally {
     loading.value = false
   }

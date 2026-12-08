@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import PageHero from '@/components/ui/PageHero.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -146,6 +147,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const bundle = ref<AnalyticsBundle | null>(null)
 const selectedStaff = ref<StaffRow | null>(null)
+const toast = useToast()
 const authStore = useAuthStore()
 const canAudit = computed(() => authStore.hasPermission('audit.read'))
 const tabs = computed(() => {
@@ -259,7 +261,11 @@ async function downloadCsv(path: string, filename: string) {
 
 function downloadPdfReport(title: string) {
   const b = bundle.value
-  if (!b) return
+  if (!b) {
+    toast.warning('Load analytics before exporting a PDF', 'No data')
+    return
+  }
+  try {
   const lines: string[] = [
     `Generated ${new Date().toLocaleString()}`,
     `Period ${startDate.value} → ${endDate.value}`,
@@ -302,6 +308,10 @@ function downloadPdfReport(title: string) {
   ]
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   downloadTextPdf(`autobay-${slug}-${startDate.value}-${endDate.value}.pdf`, title, lines)
+  toast.success('PDF report downloaded')
+  } catch (err) {
+    toast.error(getErrorMessage(err, 'Failed to generate PDF'))
+  }
 }
 
 async function loadAnalytics() {

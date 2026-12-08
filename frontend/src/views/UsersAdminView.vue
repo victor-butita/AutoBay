@@ -7,6 +7,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useLifecycleActions } from '@/composables/useLifecycleActions'
 import { useListSelection } from '@/composables/useListSelection'
+import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 
 interface AdminUser {
@@ -37,6 +38,7 @@ interface RoleRow {
 
 const auth = useAuthStore()
 const { confirm } = useConfirm()
+const toast = useToast()
 const tab = ref<'users' | 'roles'>('users')
 const users = ref<AdminUser[]>([])
 const roles = ref<RoleRow[]>([])
@@ -154,9 +156,11 @@ async function createUser() {
     createForm.role_codes = ['service_advisor']
     createForm.create_customer_profile = false
     notice.value = 'User created'
+    toast.success('User created')
     await loadUsers()
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create user')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -177,8 +181,10 @@ async function toggleActive(user: AdminUser) {
   try {
     await http.patch(`/users/${user.id}`, { is_active: nextActive })
     await loadUsers()
+    toast.success(nextActive ? `${user.full_name} restored` : `${user.full_name} archived`)
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update user')
+    toast.error(error.value)
   }
 }
 
@@ -192,10 +198,12 @@ async function resetPassword() {
       new_password: resetForm.new_password,
     })
     notice.value = `Password reset for ${resetFor.value.email}`
+    toast.success(`Password reset for ${resetFor.value.email}`)
     resetFor.value = null
     resetForm.new_password = ''
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to reset password')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
@@ -222,10 +230,12 @@ async function saveMatrix() {
       permission_codes: matrixDraft.value,
     })
     notice.value = `Updated ${editMatrixRole.value.name} permissions`
+    toast.success(`Updated ${editMatrixRole.value.name} permissions`)
     editMatrixRole.value = null
     await loadRoles()
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to update role matrix')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }

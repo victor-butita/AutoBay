@@ -3,11 +3,13 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
+import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Quotation } from '@/types/api'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
 const quote = ref<Quotation | null>(null)
 const loading = ref(true)
 const saving = ref(false)
@@ -41,8 +43,10 @@ async function decide(decision: 'APPROVED' | 'REJECTED') {
       comment: comment.value || null,
     })
     quote.value = data
+    toast.success(decision === 'APPROVED' ? 'Quotation approved' : 'Quotation rejected')
   } catch (err) {
     error.value = getErrorMessage(err, 'Decision failed')
+    toast.error(error.value)
   } finally {
     saving.value = false
   }
