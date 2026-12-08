@@ -1,7 +1,5 @@
 {
-  "app_root": ".",
   "startup_file": "passenger_wsgi.py",
-  "python": ".venv/bin/python",
   "environment": "production",
   "friendly_error_pages": false
 }
