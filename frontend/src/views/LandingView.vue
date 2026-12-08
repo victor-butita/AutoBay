@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import BrandMark from '@/components/BrandMark.vue'
 import {
@@ -111,9 +111,10 @@ function prev() {
 
 function startTimer() {
   stopTimer()
+  if (slides.value.length <= 1) return
   timer = setInterval(() => {
-    if (!paused.value && slides.value.length > 1) next()
-  }, 5500)
+    if (!paused.value) next()
+  }, 4500)
 }
 
 function stopTimer() {
@@ -122,6 +123,13 @@ function stopTimer() {
     timer = null
   }
 }
+
+watch(
+  () => slides.value.length,
+  () => {
+    startTimer()
+  },
+)
 
 onMounted(async () => {
   try {
@@ -272,22 +280,28 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </header>
-      <div class="absolute inset-0">
-        <Transition name="slide-fade" mode="out-in">
-          <img
-            v-if="current"
-            :key="current.src"
-            :src="current.src"
-            :alt="current.alt"
-            class="absolute inset-0 h-full w-full object-cover"
-          />
-          <div v-else class="absolute inset-0 bg-[#e8dfc4]" />
-        </Transition>
+      <div
+        class="absolute inset-0 bg-[#c4b48a]"
+        @mouseenter="paused = true"
+        @mouseleave="paused = false"
+      >
+        <img
+          v-for="(slide, idx) in slides"
+          :key="slide.src"
+          :src="slide.src"
+          :alt="slide.alt"
+          class="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out"
+          :class="idx === slideIndex ? 'opacity-100' : 'opacity-0'"
+          decoding="async"
+          fetchpriority="high"
+        />
+        <div v-if="!slides.length" class="absolute inset-0 bg-[#e8dfc4]" />
       </div>
 
-      <div class="absolute inset-0 bg-gradient-to-r from-[#fcfbf8] via-[#fcfbf8]/88 to-[#fcfbf8]/25" />
-      <div class="absolute inset-0 bg-gradient-to-t from-[#fcfbf8] via-transparent to-[#fcfbf8]/55" />
-      <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_30%,rgba(232,197,71,0.28),transparent_40%)]" />
+      <!-- Keep text readable on the left; leave the right side of the photo visible -->
+      <div class="absolute inset-0 bg-gradient-to-r from-[#fcfbf8] via-[#fcfbf8]/80 to-transparent lg:via-[#fcfbf8]/55" />
+      <div class="absolute inset-0 bg-gradient-to-t from-[#fcfbf8]/95 via-transparent to-[#fcfbf8]/35" />
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_30%,rgba(232,197,71,0.2),transparent_42%)]" />
 
       <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-24 pt-28 sm:px-6 sm:pb-28">
         <p class="font-display text-5xl font-semibold tracking-tight text-black sm:text-6xl lg:text-7xl">
@@ -547,17 +561,4 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.slide-fade-enter-active,
-.slide-fade-leave-active {
-  transition: opacity 520ms ease, transform 520ms ease;
-}
-.slide-fade-enter-from {
-  opacity: 0;
-  transform: scale(1.03);
-}
-.slide-fade-leave-to {
-  opacity: 0;
-  transform: scale(0.99);
-}
-
 </style>

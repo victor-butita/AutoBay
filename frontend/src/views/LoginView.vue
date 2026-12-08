@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getErrorMessage, http } from '@/api/http'
@@ -107,7 +107,7 @@ function prevSlide() {
 function startSlideTimer() {
   stopSlideTimer()
   if (slides.value.length <= 1) return
-  slideTimer = setInterval(nextSlide, 4500)
+  slideTimer = setInterval(nextSlide, 4000)
 }
 
 function stopSlideTimer() {
@@ -116,6 +116,13 @@ function stopSlideTimer() {
     slideTimer = null
   }
 }
+
+watch(
+  () => slides.value.length,
+  () => {
+    startSlideTimer()
+  },
+)
 
 const intentEyebrow = computed(() => {
   if (bookingDeal.value) return 'Limited offer'
