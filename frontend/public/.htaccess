@@ -1,17 +1,20 @@
-# AutoBay SPA on HostAfrica — keep Vue Router paths from hitting Passenger as 404 JSON
+# AutoBay — Vue history routes only. Never rewrite /api (Passenger/FastAPI).
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # API + health + uploads stay with the Python app
-  RewriteRule ^(api|media)(/|$) - [L]
-  RewriteRule ^(health|ready)$ - [L]
+  # Leave the Python app alone
+  RewriteCond %{REQUEST_URI} ^/api/ [NC,OR]
+  RewriteCond %{REQUEST_URI} ^/media/ [NC,OR]
+  RewriteCond %{REQUEST_URI} ^/health$ [NC,OR]
+  RewriteCond %{REQUEST_URI} ^/ready$ [NC]
+  RewriteRule ^ - [L]
 
-  # Real files (assets, sw.js, index.html, …)
+  # Existing static files
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # History-mode routes → Vue shell
+  # SPA shell for /app, /portal, /login, …
   RewriteRule ^ index.html [L]
 </IfModule>
