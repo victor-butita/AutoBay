@@ -5,6 +5,7 @@ MarkupSafe==3.0.4
 PyYAML==6.0.3
 Pygments==2.21.0
 SQLAlchemy==2.0.59
+a2wsgi==1.10.10
 alembic==1.16.5
 annotated-doc==0.0.5
 annotated-types==0.7.0
