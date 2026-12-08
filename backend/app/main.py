@@ -4,12 +4,13 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app import __version__
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, app_error_handler, http_error_handler
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.startup import validate_settings
@@ -17,6 +18,25 @@ from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.seed import seed_reference_data
 import app.models  # noqa: F401 — register models for metadata
+
+
+def resolve_frontend_dir(settings: Settings) -> Path | None:
+    """Locate Vue build (public_html) so Passenger can serve SPA routes on refresh."""
+    if settings.frontend_dir:
+        configured = Path(settings.frontend_dir).expanduser()
+        if (configured / "index.html").is_file():
+            return configured.resolve()
+
+    backend_root = Path(__file__).resolve().parents[1]
+    candidates = [
+        backend_root.parent.parent / "public_html",  # …/domain/repo/backend → …/domain/public_html
+        backend_root.parent / "public_html",
+        Path.home() / "domains/autohub.kimtechconsultancy.co.ke/public_html",
+    ]
+    for candidate in candidates:
+        if (candidate / "index.html").is_file():
+            return candidate.resolve()
+    return None
 
 
 @asynccontextmanager
@@ -83,6 +103,25 @@ def create_app() -> FastAPI:
             return {"status": "ready", "database": "ok"}
         except Exception as exc:  # noqa: BLE001 - surface readiness failure
             raise HTTPException(status_code=503, detail=f"database not ready: {exc}") from exc
+
+    frontend_dir = resolve_frontend_dir(settings)
+    if frontend_dir is not None:
+        index_html = frontend_dir / "index.html"
+
+        @application.get("/{full_path:path}")
+        def spa_fallback(full_path: str) -> FileResponse:
+            """HostAfrica mounts Passenger on the whole domain — serve Vue on /app, /portal, etc."""
+            reserved = full_path.startswith(("api/", "media/")) or full_path in {"health", "ready", "docs", "redoc", "openapi.json"}
+            if reserved:
+                raise HTTPException(status_code=404, detail="Not Found")
+            candidate = (frontend_dir / full_path).resolve()
+            try:
+                candidate.relative_to(frontend_dir)
+            except ValueError as exc:
+                raise HTTPException(status_code=404, detail="Not Found") from exc
+            if candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(index_html)
 
     return application
 

@@ -43,6 +43,8 @@ class Settings(BaseSettings):
 
     upload_dir: str = "./storage/uploads"
     max_upload_mb: int = 10
+    # HostAfrica: absolute path to public_html so Passenger can serve the Vue SPA on refresh
+    frontend_dir: str = ""
 
     mpesa_environment: str = "sandbox"
     mpesa_consumer_key: str = ""
