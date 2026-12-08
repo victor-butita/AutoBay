@@ -64,8 +64,6 @@ const formSubtotal = computed(() =>
   form.lines.reduce((sum, line) => sum + Number(line.quantity_ordered || 0) * Number(line.unit_cost || 0), 0),
 )
 
-const selected = computed(() => orders.value.find((o) => o.id === selectedId.value) || null)
-
 function money(v: number) {
   return v.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 }

@@ -10,6 +10,7 @@ import {
   offerSecondsRemaining,
   pad2,
 } from '@/lib/offers'
+import { garage as fallbackGarage } from '@/content/garage'
 import { useSiteStore } from '@/stores/site'
 import type { OfferRow } from '@/types/site'
 
@@ -21,7 +22,10 @@ let timer: ReturnType<typeof setInterval> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const garage = computed(() => site.publicConfig)
-const slides = computed(() => garage.value?.slides?.length ? garage.value.slides : [])
+const fallbackSlides = fallbackGarage.slides.map((s) => ({ src: s.src, alt: s.alt, caption: s.caption }))
+const slides = computed(() =>
+  garage.value?.slides?.length ? garage.value.slides : fallbackSlides,
+)
 const current = computed(() => slides.value[slideIndex.value] ?? slides.value[0])
 const intents = computed(() => garage.value?.intents || [])
 const offers = computed(() => site.activeOffers)
