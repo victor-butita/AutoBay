@@ -21,13 +21,23 @@ const nowTick = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
-const garage = computed(() => site.publicConfig)
-const fallbackSlides = fallbackGarage.slides.map((s) => ({ src: s.src, alt: s.alt, caption: s.caption }))
-const slides = computed(() =>
-  garage.value?.slides?.length ? garage.value.slides : fallbackSlides,
-)
+/** Prefer live site config; fall back so Services / Start here stay filled when API is down. */
+const garage = computed(() => {
+  const remote = site.publicConfig
+  if (!remote) return fallbackGarage
+  return {
+    ...fallbackGarage,
+    ...remote,
+    services: remote.services?.length ? remote.services : fallbackGarage.services,
+    intents: remote.intents?.length ? remote.intents : fallbackGarage.intents,
+    proof: remote.proof?.length ? remote.proof : fallbackGarage.proof,
+    hours: remote.hours?.length ? remote.hours : fallbackGarage.hours,
+    slides: remote.slides?.length ? remote.slides : fallbackGarage.slides,
+  }
+})
+const slides = computed(() => garage.value.slides)
 const current = computed(() => slides.value[slideIndex.value] ?? slides.value[0])
-const intents = computed(() => garage.value?.intents || [])
+const intents = computed(() => garage.value.intents)
 const offers = computed(() => site.activeOffers)
 const promoDismissed = ref(false)
 
@@ -262,10 +272,9 @@ onBeforeUnmount(() => {
     >
       <header class="absolute inset-x-0 top-0 z-30">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-          <BrandMark :subtitle="garage ? `${garage.city} · ${garage.area}` : null" />
+          <BrandMark :subtitle="`${garage.city} · ${garage.area}`" />
           <div class="flex items-center gap-2">
             <a
-              v-if="garage"
               class="hidden rounded-full px-3 py-2 text-sm font-semibold text-black/70 hover:text-black lg:inline"
               :href="`tel:${garage.phone_tel}`"
             >
@@ -466,15 +475,15 @@ onBeforeUnmount(() => {
     <section class="border-y border-[#e8dfc4] bg-white">
       <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Services</p>
-        <h2 class="font-display mt-2 text-3xl font-semibold">{{ garage?.section_services_title }}</h2>
+        <h2 class="font-display mt-2 text-3xl font-semibold">{{ garage.section_services_title }}</h2>
         <div class="mt-8 grid gap-8 md:grid-cols-2">
-          <article v-for="service in garage?.services || []" :key="service.title">
+          <article v-for="service in garage.services" :key="service.title">
             <h3 class="font-display text-xl font-semibold">{{ service.title }}</h3>
             <p class="mt-2 text-sm leading-relaxed text-black/55">{{ service.summary }}</p>
           </article>
         </div>
         <div class="mt-10 flex flex-wrap gap-8">
-          <div v-for="item in garage?.proof || []" :key="item.label">
+          <div v-for="item in garage.proof" :key="item.label">
             <p class="text-xs uppercase tracking-wide text-black/40">{{ item.label }}</p>
             <p class="font-display mt-1 text-2xl font-semibold">{{ item.value }}</p>
           </div>
@@ -483,7 +492,7 @@ onBeforeUnmount(() => {
     </section>
 
     <section id="contact" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-      <div v-if="garage" class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+      <div class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
           <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">Visit & contact</p>
           <h2 class="font-display mt-2 text-3xl font-semibold">{{ garage.name }}</h2>
@@ -545,7 +554,7 @@ onBeforeUnmount(() => {
       <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <p class="font-display text-lg font-semibold">{{ site.brand }}</p>
-          <p class="text-sm text-black/45">{{ garage?.address }}</p>
+          <p class="text-sm text-black/45">{{ garage.address }}</p>
         </div>
         <div class="flex flex-wrap gap-3 text-sm">
           <RouterLink class="font-semibold text-black/70 hover:text-black" :to="{ name: 'login', query: { intent: 'portal', redirect: '/portal' } }">

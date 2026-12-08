@@ -1,16 +1,28 @@
-/** Public garage profile used on the marketing landing page (demo content). */
-export const garage = {
+import type { PublicSiteConfig } from '@/types/site'
+
+/** Public garage profile used when `/site/public` is unavailable. */
+export const garage: PublicSiteConfig = {
   brand: 'AutoBay',
   tagline: 'Premium garage OS',
   name: 'AutoBay Service Centre',
   city: 'Nairobi',
   area: 'Industrial Area',
   address: '12 Enterprise Road, Industrial Area, Nairobi',
-  phoneDisplay: '+254 700 123 456',
-  phoneTel: '+254700123456',
-  whatsappDisplay: '+254 711 234 567',
-  whatsappLink: 'https://wa.me/254711234567',
+  phone_display: '+254 700 123 456',
+  phone_tel: '+254700123456',
+  whatsapp_display: '+254 711 234 567',
+  whatsapp_link: 'https://wa.me/254711234567',
   email: 'service@autobay.co.ke',
+  logo_url: null,
+  hero_headline: 'Book in. Track the bay. Drive out informed.',
+  hero_primary_cta: 'Book a service',
+  hero_secondary_cta: 'Track my vehicle',
+  section_start_title: 'Choose what you need to do',
+  section_start_copy:
+    'Every path continues after a quick sign-in so your bookings, jobs and payments stay private.',
+  section_services_title: 'What we handle in the bay',
+  section_contact_note:
+    'After-hours drop-off: call the workshop line. Keys go in the secure box at reception.',
   hours: [
     { day: 'Mon – Fri', time: '7:30 AM – 6:00 PM' },
     { day: 'Saturday', time: '8:00 AM – 3:00 PM' },
@@ -19,19 +31,19 @@ export const garage = {
   services: [
     {
       title: 'Diagnostics & service',
-      copy: 'Computer diagnostics, oil service, filters and scheduled maintenance.',
+      summary: 'Computer diagnostics, oil service, filters and scheduled maintenance.',
     },
     {
       title: 'Brakes & suspension',
-      copy: 'Pads, discs, shocks and alignment with clear quotations before work starts.',
+      summary: 'Pads, discs, shocks and alignment with clear quotations before work starts.',
     },
     {
       title: 'Electrical & batteries',
-      copy: 'Starting, charging, sensors and battery health checks.',
+      summary: 'Starting, charging, sensors and battery health checks.',
     },
     {
       title: 'Body & detailing',
-      copy: 'Panel work, paint touch-ups and premium detail packages.',
+      summary: 'Panel work, paint touch-ups and premium detail packages.',
     },
   ],
   proof: [
@@ -61,4 +73,35 @@ export const garage = {
       caption: 'From diagnostics to detailing — one AutoBay visit.',
     },
   ],
-} as const
+  offers: [],
+  intents: [
+    {
+      title: 'Book a service',
+      summary: 'Request a drop-off slot. Sign in to finish booking in your portal.',
+      cta: 'Start booking',
+      intent: 'book',
+      redirect: '/portal/appointments',
+    },
+    {
+      title: 'Track my vehicle',
+      summary: 'See live job status from reception through ready for collection.',
+      cta: 'Open portal',
+      intent: 'track',
+      redirect: '/portal',
+    },
+    {
+      title: 'Approve a quotation',
+      summary: 'Review labour and parts, then approve or reject digitally.',
+      cta: 'Review quotes',
+      intent: 'quote',
+      redirect: '/portal',
+    },
+    {
+      title: 'Pay an invoice',
+      summary: 'Settle balances with M-Pesa STK or see what you still owe.',
+      cta: 'View invoices',
+      intent: 'pay',
+      redirect: '/portal/invoices',
+    },
+  ],
+}
