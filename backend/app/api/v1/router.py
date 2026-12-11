@@ -8,6 +8,7 @@ from app.api.v1 import (
     customers,
     inventory,
     portal,
+    public_booking,
     push,
     quotations,
     roles,
@@ -19,6 +20,7 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(public_booking.router)
 api_router.include_router(customers.router)
 api_router.include_router(vehicles.router)
 api_router.include_router(users.router)

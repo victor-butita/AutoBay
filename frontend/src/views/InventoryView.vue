@@ -93,6 +93,8 @@ const partForm = reactive({
   name: '',
   brand: '',
   category: '',
+  item_kind: 'PART',
+  operational_status: 'IN_SERVICE',
   buy_price: '',
   sell_price: '',
   opening_qty: '0',
@@ -104,6 +106,8 @@ const editForm = reactive({
   name: '',
   brand: '',
   category: '',
+  item_kind: 'PART',
+  operational_status: '' as string,
   buy_price: '',
   sell_price: '',
   min_level: '',
@@ -211,6 +215,8 @@ async function createPart() {
       name: partForm.name,
       brand: partForm.brand || null,
       category: partForm.category || null,
+      item_kind: partForm.item_kind,
+      operational_status: partForm.item_kind === 'PART' ? null : partForm.operational_status || 'IN_SERVICE',
       buy_price: Number(partForm.buy_price || 0),
       sell_price: Number(partForm.sell_price || 0),
       opening_qty: Number(partForm.opening_qty || 0),
@@ -223,6 +229,8 @@ async function createPart() {
       name: '',
       brand: '',
       category: '',
+      item_kind: 'PART',
+      operational_status: 'IN_SERVICE',
       buy_price: '',
       sell_price: '',
       opening_qty: '0',
@@ -230,7 +238,7 @@ async function createPart() {
       preferred_supplier_id: '',
     })
     await load()
-    toast.success('Part created')
+    toast.success('Catalogue item created')
   } catch (err) {
     error.value = getErrorMessage(err, 'Failed to create part')
     toast.error(error.value)
@@ -264,6 +272,8 @@ function openEdit(part: Part) {
     name: part.name,
     brand: part.brand || '',
     category: part.category || '',
+    item_kind: part.item_kind || 'PART',
+    operational_status: part.operational_status || '',
     buy_price: String(part.buy_price),
     sell_price: String(part.sell_price),
     min_level: String(part.min_level),
@@ -280,6 +290,8 @@ async function saveEdit() {
       name: editForm.name,
       brand: editForm.brand || null,
       category: editForm.category || null,
+      item_kind: editForm.item_kind,
+      operational_status: editForm.item_kind === 'PART' ? null : editForm.operational_status || 'IN_SERVICE',
       buy_price: Number(editForm.buy_price || 0),
       sell_price: Number(editForm.sell_price || 0),
       min_level: Number(editForm.min_level || 0),
@@ -458,8 +470,19 @@ onMounted(() => void load())
     </div>
 
     <section v-if="showPartForm && tab === 'catalogue'" class="ab-panel grid gap-3 p-5 sm:grid-cols-2">
-      <input v-model="partForm.sku" class="ab-input" placeholder="SKU" required />
-      <input v-model="partForm.name" class="ab-input" placeholder="Part name" required />
+      <input v-model="partForm.sku" class="ab-input" placeholder="SKU / asset code" required />
+      <input v-model="partForm.name" class="ab-input" placeholder="Name (part, tool or machine)" required />
+      <select v-model="partForm.item_kind" class="ab-input">
+        <option value="PART">Spare part</option>
+        <option value="TOOL">Tool</option>
+        <option value="MACHINERY">Machinery / bay equipment</option>
+      </select>
+      <select v-if="partForm.item_kind !== 'PART'" v-model="partForm.operational_status" class="ab-input">
+        <option value="IN_SERVICE">In service</option>
+        <option value="MAINTENANCE">Maintenance</option>
+        <option value="OUT_OF_SERVICE">Out of service</option>
+        <option value="RETIRED">Retired</option>
+      </select>
       <input v-model="partForm.brand" class="ab-input" placeholder="Brand" />
       <input v-model="partForm.category" class="ab-input" placeholder="Category" />
       <input v-model="partForm.buy_price" class="ab-input" type="number" placeholder="Buy price" />
@@ -470,7 +493,7 @@ onMounted(() => void load())
         <option value="">Preferred supplier (optional)</option>
         <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select>
-      <button class="ab-btn ab-btn-primary sm:col-span-2" type="button" @click="createPart">Save part</button>
+      <button class="ab-btn ab-btn-primary sm:col-span-2" type="button" @click="createPart">Save item</button>
     </section>
 
     <section v-if="showSupplierForm && tab === 'suppliers'" class="ab-panel grid gap-3 p-5 sm:grid-cols-2">
@@ -529,7 +552,9 @@ onMounted(() => void load())
                 <td>
                   <p class="font-medium">{{ part.name }}</p>
                   <p class="text-xs text-black/45">
-                    {{ part.brand || '—' }} · {{ part.category || 'General' }}
+                    <span class="font-semibold text-[#b8962d]">{{ part.item_kind || 'PART' }}</span>
+                    <span v-if="part.operational_status"> · {{ part.operational_status.replaceAll('_', ' ') }}</span>
+                    · {{ part.brand || '—' }} · {{ part.category || 'General' }}
                     <span v-if="part.preferred_supplier_name"> · {{ part.preferred_supplier_name }}</span>
                   </p>
                   <p v-if="part.is_low_stock" class="text-xs font-semibold text-rose-600">Low stock</p>
@@ -671,6 +696,17 @@ onMounted(() => void load())
         <h3 class="font-display text-xl font-semibold">Edit {{ editingPart.sku }}</h3>
         <input v-model="editForm.name" class="ab-input" placeholder="Name" required />
         <div class="grid gap-3 sm:grid-cols-2">
+          <select v-model="editForm.item_kind" class="ab-input">
+            <option value="PART">Spare part</option>
+            <option value="TOOL">Tool</option>
+            <option value="MACHINERY">Machinery</option>
+          </select>
+          <select v-if="editForm.item_kind !== 'PART'" v-model="editForm.operational_status" class="ab-input">
+            <option value="IN_SERVICE">In service</option>
+            <option value="UNDER_MAINTENANCE">Under maintenance</option>
+            <option value="OUT_OF_SERVICE">Out of service</option>
+            <option value="RETIRED">Retired</option>
+          </select>
           <input v-model="editForm.brand" class="ab-input" placeholder="Brand" />
           <input v-model="editForm.category" class="ab-input" placeholder="Category" />
           <input v-model="editForm.buy_price" class="ab-input" type="number" min="0" step="0.01" placeholder="Buy" />

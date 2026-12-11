@@ -247,6 +247,8 @@ export interface Part {
   description?: string | null
   brand?: string | null
   category?: string | null
+  item_kind?: 'PART' | 'TOOL' | 'MACHINERY' | string
+  operational_status?: string | null
   unit: string
   buy_price: string | number
   sell_price: string | number

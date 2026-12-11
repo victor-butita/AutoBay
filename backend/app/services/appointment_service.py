@@ -13,11 +13,12 @@ from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentOut,
     AppointmentRequest,
-    AppointmentStatusUpdate,
     AvailabilitySlotBulkCreate,
     AvailabilitySlotCreate,
     AvailabilitySlotOut,
     AvailabilitySlotUpdate,
+    AppointmentStatusUpdate,
+    GuestAppointmentRequest,
 )
 from app.services.audit import write_audit
 
@@ -336,6 +337,112 @@ def request_appointment(
         ),
         actor=actor,
     )
+
+
+def _find_or_create_guest_customer(db: Session, payload: GuestAppointmentRequest) -> Customer:
+    email = payload.email.strip().lower()
+    phone = payload.phone.strip()
+    existing = db.scalar(
+        select(Customer).where(
+            (Customer.email == email) | (Customer.phone == phone)
+        ).order_by(Customer.id.asc())
+    )
+    names = payload.full_name.strip().split(None, 1)
+    first = names[0]
+    last = names[1] if len(names) > 1 else "Guest"
+    if existing:
+        if not existing.email:
+            existing.email = email
+        if phone and existing.phone != phone:
+            existing.alternate_phone = existing.alternate_phone or phone
+        if existing.first_name in {"", "Guest"}:
+            existing.first_name = first
+            existing.last_name = last
+        return existing
+    row = Customer(
+        user_id=None,
+        first_name=first,
+        last_name=last,
+        email=email,
+        phone=phone,
+        notes="Guest booking — updates via email/SMS",
+        segment="guest",
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def guest_book_appointment(db: Session, payload: GuestAppointmentRequest) -> AppointmentOut:
+    """Public booking: no login. Progress updates go to contact email/phone."""
+    customer = _find_or_create_guest_customer(db, payload)
+    vehicle_id = None
+    reg = (payload.vehicle_registration or "").strip().upper()
+    if reg:
+        vehicle = db.scalar(
+            select(Vehicle).where(
+                Vehicle.customer_id == customer.id,
+                Vehicle.registration_number == reg,
+            )
+        )
+        if not vehicle:
+            vehicle = Vehicle(
+                customer_id=customer.id,
+                registration_number=reg,
+                make=payload.vehicle_make or "Unknown",
+                model=payload.vehicle_model or "Unknown",
+            )
+            db.add(vehicle)
+            db.flush()
+        vehicle_id = vehicle.id
+
+    slot = _claim_slot(db, payload.availability_slot_id)
+    row = Appointment(
+        customer_id=customer.id,
+        vehicle_id=vehicle_id,
+        availability_slot_id=slot.id,
+        scheduled_start=slot.starts_at,
+        scheduled_end=slot.ends_at,
+        status="REQUESTED",
+        service_category=payload.service_category or slot.service_category,
+        customer_notes=payload.customer_notes,
+        notes="Booked online without account — notify via email/SMS",
+    )
+    db.add(row)
+    db.flush()
+    write_audit(
+        db,
+        action="appointment.guest_booked",
+        actor_user_id=None,
+        entity_type="appointment",
+        entity_id=str(row.id),
+        summary=f"Guest booking for {customer.full_name} ({customer.email})",
+    )
+    out = _to_out(
+        db.scalar(
+            select(Appointment)
+            .where(Appointment.id == row.id)
+            .options(
+                selectinload(Appointment.customer),
+                selectinload(Appointment.vehicle),
+                selectinload(Appointment.availability_slot),
+            )
+        )
+    )
+    try:
+        from app.services.notifications import send_appointment_confirmation_email
+
+        if customer.email:
+            send_appointment_confirmation_email(
+                to_email=customer.email,
+                customer_name=customer.full_name,
+                scheduled_start=slot.starts_at.isoformat(),
+                slot_label=slot.label or "Bay slot",
+                phone=customer.phone,
+            )
+    except Exception:  # noqa: BLE001 — booking must succeed even if mail fails
+        pass
+    return out
 
 
 def update_status(

@@ -2,8 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getErrorMessage, http } from '@/api/http'
-import { useToast } from '@/composables/useToast'
 import BrandMark from '@/components/BrandMark.vue'
 import {
   countdownParts,
@@ -18,10 +16,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import type { OfferRow } from '@/types/site'
 
-type Mode = 'login' | 'register'
-
 const auth = useAuthStore()
-const toast = useToast()
 const site = useSiteStore()
 const router = useRouter()
 const route = useRoute()
@@ -29,20 +24,12 @@ const route = useRoute()
 const intent = computed(() => String(route.query.intent || 'portal'))
 const isStaffIntent = computed(() => intent.value === 'staff')
 
-const mode = ref<Mode>('login')
 const localError = ref<string | null>(null)
 const showPassword = ref(false)
 const nowTick = ref(Date.now())
 
 const loginForm = reactive({
   email: '',
-  password: '',
-})
-
-const registerForm = reactive({
-  full_name: '',
-  email: '',
-  phone: '',
   password: '',
 })
 
@@ -146,56 +133,17 @@ const intentEyebrow = computed(() => {
 
 const headline = computed(() => {
   if (isStaffIntent.value) return 'Staff sign in'
-  if (mode.value === 'register') {
-    if (bookingDeal.value) return 'Create account to claim this deal'
-    if (intent.value === 'book') return 'Create account to book'
-    return 'Create your AutoBay account'
-  }
-  if (bookingDeal.value) return 'Sign in to claim this deal'
-  switch (intent.value) {
-    case 'book':
-      return 'Sign in to book your service'
-    case 'track':
-      return 'Sign in to track your vehicle'
-    case 'quote':
-      return 'Sign in to review quotations'
-    case 'pay':
-      return 'Sign in to pay invoices'
-    default:
-      return 'Welcome back'
-  }
+  return 'Staff / cashier access'
 })
 
 const subtitle = computed(() => {
   if (isStaffIntent.value) return 'Garage team access to reception, workshop, POS and analytics.'
-  if (bookingDeal.value) {
-    return mode.value === 'register'
-      ? 'One account keeps your promo on the booking for the workshop.'
-      : 'After sign-in you’ll pick a bay slot with this promo attached.'
-  }
-  if (mode.value === 'register') {
-    return 'Book, track and pay from one place — takes under a minute.'
-  }
-  switch (intent.value) {
-    case 'book':
-      return 'Use your customer account to choose a bay slot.'
-    case 'track':
-      return 'See live job status from reception through collection.'
-    case 'quote':
-      return 'Approve labour and parts digitally.'
-    case 'pay':
-      return 'Settle invoices with M-Pesa or see what you still owe.'
-    default:
-      return 'Access bookings, job tracking, quotes and invoices.'
-  }
+  return 'Customers book without an account. Job updates go to your email and SMS.'
 })
 
 const submitLabel = computed(() => {
   if (auth.loading) return 'Please wait…'
-  if (mode.value === 'register') {
-    return bookingDeal.value ? 'Create account & claim deal' : 'Create account & continue'
-  }
-  return bookingDeal.value ? 'Sign in & claim deal' : 'Sign in'
+  return 'Sign in'
 })
 
 const panelCopy = computed(() => {
@@ -227,42 +175,17 @@ async function onLogin() {
   }
 }
 
-async function onRegister() {
-  localError.value = null
-  const phone = registerForm.phone.trim()
-  if (!/^\+?\d{9,15}$/.test(phone.replace(/\s+/g, ''))) {
-    localError.value = 'Enter a valid phone number, e.g. +254712345678'
-    return
-  }
-  try {
-    await http.post('/auth/register', {
-      email: registerForm.email.trim(),
-      password: registerForm.password,
-      full_name: registerForm.full_name.trim(),
-      phone,
-    })
-    await auth.login(registerForm.email.trim(), registerForm.password, { quiet: true })
-    toast.success('Account created — you’re signed in', 'Welcome')
-    await goAfterAuth()
-  } catch (err) {
-    localError.value = getErrorMessage(err, 'Unable to create account')
-    toast.error(localError.value, 'Registration failed')
-  }
-}
-
 function onSubmit() {
-  if (mode.value === 'register') void onRegister()
-  else void onLogin()
-}
-
-function setMode(next: Mode) {
-  mode.value = next
-  localError.value = null
+  void onLogin()
 }
 
 let dealTick: ReturnType<typeof setInterval> | null = null
 
 onMounted(async () => {
+  if (!isStaffIntent.value && (intent.value === 'book' || bookingDeal.value)) {
+    await router.replace({ name: 'book' })
+    return
+  }
   if (!site.publicConfig) {
     try {
       await site.fetchPublic()
@@ -404,7 +327,7 @@ onBeforeUnmount(() => {
           <div class="px-6 pt-6 sm:px-8 sm:pt-7">
             <div class="flex items-center justify-between gap-3">
               <p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[#b8962d]">
-                {{ isStaffIntent ? 'Staff' : mode === 'register' ? 'New customer' : 'Returning customer' }}
+                {{ isStaffIntent ? 'Staff' : 'Sign in' }}
               </p>
               <RouterLink
                 to="/"
@@ -419,147 +342,54 @@ onBeforeUnmount(() => {
             <p class="mt-1.5 text-sm leading-relaxed text-black/55 sm:mt-2">{{ subtitle }}</p>
           </div>
 
-          <div
-            v-if="!isStaffIntent"
-            class="mt-6 flex gap-1 border-b border-[#e8dfc4] px-6 sm:px-8"
-            role="tablist"
-            aria-label="Account mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="mode === 'login'"
-              class="relative -mb-px px-1 pb-3 text-sm font-semibold transition"
-              :class="mode === 'login' ? 'text-black' : 'text-black/40 hover:text-black/70'"
-              @click="setMode('login')"
-            >
-              Sign in
-              <span
-                v-if="mode === 'login'"
-                class="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#d4af37]"
-              />
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="mode === 'register'"
-              class="relative -mb-px ml-5 px-1 pb-3 text-sm font-semibold transition"
-              :class="mode === 'register' ? 'text-black' : 'text-black/40 hover:text-black/70'"
-              @click="setMode('register')"
-            >
-              Create account
-              <span
-                v-if="mode === 'register'"
-                class="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#d4af37]"
-              />
-            </button>
+          <div v-if="!isStaffIntent" class="mx-6 mt-5 rounded-2xl border border-[#e8dfc4] bg-[#faf7f0] px-4 py-3 text-sm text-black/60 sm:mx-8">
+            Customers book without an account.
+            <RouterLink class="font-semibold text-[#b8962d]" :to="{ name: 'book' }">See available slots</RouterLink>
+            — updates arrive by email and SMS.
           </div>
 
           <form class="space-y-4 px-6 py-6 sm:px-8 sm:pb-8" @submit.prevent="onSubmit">
-            <template v-if="mode === 'register' && !isStaffIntent">
-              <div>
-                <label class="ab-label" for="full_name">Full name</label>
+            <div>
+              <label class="ab-label" for="email">Email</label>
+              <input
+                id="email"
+                v-model="loginForm.email"
+                class="ab-input"
+                type="email"
+                required
+                autocomplete="username"
+                placeholder="you@email.com"
+              />
+            </div>
+            <div>
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <label class="ab-label !mb-0" for="password">Password</label>
+                <RouterLink
+                  class="text-xs font-semibold text-[#b8962d] hover:text-black"
+                  :to="{ name: 'forgot-password' }"
+                >
+                  Forgot password?
+                </RouterLink>
+              </div>
+              <div class="relative">
                 <input
-                  id="full_name"
-                  v-model="registerForm.full_name"
-                  class="ab-input"
+                  id="password"
+                  v-model="loginForm.password"
+                  class="ab-input pr-16"
+                  :type="showPassword ? 'text' : 'password'"
                   required
-                  autocomplete="name"
-                  placeholder="Jane Wanjiku"
+                  autocomplete="current-password"
+                  placeholder="Your password"
                 />
+                <button
+                  type="button"
+                  class="absolute inset-y-0 right-3 text-xs font-semibold text-[#b8962d]"
+                  @click="showPassword = !showPassword"
+                >
+                  {{ showPassword ? 'Hide' : 'Show' }}
+                </button>
               </div>
-              <div>
-                <label class="ab-label" for="reg_phone">Mobile number</label>
-                <input
-                  id="reg_phone"
-                  v-model="registerForm.phone"
-                  class="ab-input"
-                  required
-                  autocomplete="tel"
-                  inputmode="tel"
-                  placeholder="+254 712 345 678"
-                />
-                <p class="mt-1.5 text-xs text-black/40">Include country code. Used for booking updates.</p>
-              </div>
-              <div>
-                <label class="ab-label" for="reg_email">Email</label>
-                <input
-                  id="reg_email"
-                  v-model="registerForm.email"
-                  class="ab-input"
-                  type="email"
-                  required
-                  autocomplete="email"
-                  placeholder="you@email.com"
-                />
-              </div>
-              <div>
-                <label class="ab-label" for="reg_password">Password</label>
-                <div class="relative">
-                  <input
-                    id="reg_password"
-                    v-model="registerForm.password"
-                    class="ab-input pr-16"
-                    :type="showPassword ? 'text' : 'password'"
-                    required
-                    minlength="8"
-                    autocomplete="new-password"
-                    placeholder="At least 8 characters"
-                  />
-                  <button
-                    type="button"
-                    class="absolute inset-y-0 right-3 text-xs font-semibold text-[#b8962d]"
-                    @click="showPassword = !showPassword"
-                  >
-                    {{ showPassword ? 'Hide' : 'Show' }}
-                  </button>
-                </div>
-              </div>
-            </template>
-
-            <template v-else>
-              <div>
-                <label class="ab-label" for="email">Email</label>
-                <input
-                  id="email"
-                  v-model="loginForm.email"
-                  class="ab-input"
-                  type="email"
-                  required
-                  autocomplete="username"
-                  placeholder="you@email.com"
-                />
-              </div>
-              <div>
-                <div class="mb-1.5 flex items-center justify-between gap-2">
-                  <label class="ab-label !mb-0" for="password">Password</label>
-                  <RouterLink
-                    class="text-xs font-semibold text-[#b8962d] hover:text-black"
-                    :to="{ name: 'forgot-password' }"
-                  >
-                    Forgot password?
-                  </RouterLink>
-                </div>
-                <div class="relative">
-                  <input
-                    id="password"
-                    v-model="loginForm.password"
-                    class="ab-input pr-16"
-                    :type="showPassword ? 'text' : 'password'"
-                    required
-                    autocomplete="current-password"
-                    placeholder="Your password"
-                  />
-                  <button
-                    type="button"
-                    class="absolute inset-y-0 right-3 text-xs font-semibold text-[#b8962d]"
-                    @click="showPassword = !showPassword"
-                  >
-                    {{ showPassword ? 'Hide' : 'Show' }}
-                  </button>
-                </div>
-              </div>
-            </template>
+            </div>
 
             <p v-if="localError" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {{ localError }}
@@ -572,21 +402,6 @@ onBeforeUnmount(() => {
             >
               {{ submitLabel }}
             </button>
-
-            <p v-if="!isStaffIntent" class="text-center text-xs text-black/40">
-              <template v-if="mode === 'login'">
-                New here?
-                <button type="button" class="font-semibold text-[#b8962d]" @click="setMode('register')">
-                  Create an account
-                </button>
-              </template>
-              <template v-else>
-                Already registered?
-                <button type="button" class="font-semibold text-[#b8962d]" @click="setMode('login')">
-                  Sign in
-                </button>
-              </template>
-            </p>
           </form>
         </div>
       </section>

@@ -12,6 +12,10 @@ const vehicleTotal = ref(0)
 const activeJobs = ref(0)
 const collectedPeriod = ref<number | null>(null)
 const outstandingAr = ref<number | null>(null)
+/** Cashier, manager, owner, administrator — monetary KPIs */
+const canViewFinance = computed(
+  () => auth.hasPermission('finance.read') || auth.hasPermission('system.admin'),
+)
 const recentJobs = ref<WorkOrder[]>([])
 const statusCounts = ref({
   inspection: 0,
@@ -63,32 +67,38 @@ const donutStyle = computed(() => {
 onMounted(async () => {
   try {
     const [customers, vehicles, jobs, board, analytics] = await Promise.all([
-      http.get<CustomerListResponse>('/customers', { params: { page: 1, page_size: 1 } }),
-      http.get<VehicleListResponse>('/vehicles', { params: { page: 1, page_size: 1 } }),
-      http.get<WorkOrderListResponse>('/work-orders', { params: { page: 1, page_size: 5 } }),
-      http.get<WorkshopBoardResponse>('/work-orders/board'),
-      http.get<{ weekly: { collected_period: string | number; outstanding_ar: string | number; active_jobs: number } }>(
-        '/analytics',
-        { params: { days: 30 } },
-      ).catch(() => null),
+      http.get<CustomerListResponse>('/customers', { params: { page: 1, page_size: 1 } }).catch(() => null),
+      http.get<VehicleListResponse>('/vehicles', { params: { page: 1, page_size: 1 } }).catch(() => null),
+      http.get<WorkOrderListResponse>('/work-orders', { params: { page: 1, page_size: 5 } }).catch(() => null),
+      http.get<WorkshopBoardResponse>('/work-orders/board').catch(() => null),
+      canViewFinance.value
+        ? http
+            .get<{ weekly: { collected_period: string | number; outstanding_ar: string | number; active_jobs: number } }>(
+              '/analytics',
+              { params: { days: 30 } },
+            )
+            .catch(() => null)
+        : Promise.resolve(null),
     ])
-    customerTotal.value = customers.data.total
-    vehicleTotal.value = vehicles.data.total
-    recentJobs.value = jobs.data.items
-    const cols = board.data.columns
-    statusCounts.value = {
-      inspection: (cols.INSPECTION_PENDING?.length || 0) + (cols.RECEIVED?.length || 0) + (cols.DIAGNOSIS_IN_PROGRESS?.length || 0),
-      inProgress: cols.IN_PROGRESS?.length || 0,
-      awaitingParts: (cols.AWAITING_PARTS?.length || 0) + (cols.AWAITING_CUSTOMER_APPROVAL?.length || 0),
-      quality: cols.QUALITY_CHECK?.length || 0,
-      completed: cols.READY_FOR_COLLECTION?.length || 0,
+    customerTotal.value = customers?.data.total ?? 0
+    vehicleTotal.value = vehicles?.data.total ?? 0
+    recentJobs.value = jobs?.data.items ?? []
+    const cols = board?.data.columns
+    if (cols) {
+      statusCounts.value = {
+        inspection: (cols.INSPECTION_PENDING?.length || 0) + (cols.RECEIVED?.length || 0) + (cols.DIAGNOSIS_IN_PROGRESS?.length || 0),
+        inProgress: cols.IN_PROGRESS?.length || 0,
+        awaitingParts: (cols.AWAITING_PARTS?.length || 0) + (cols.AWAITING_CUSTOMER_APPROVAL?.length || 0),
+        quality: cols.QUALITY_CHECK?.length || 0,
+        completed: cols.READY_FOR_COLLECTION?.length || 0,
+      }
+      activeJobs.value =
+        statusCounts.value.inspection +
+        statusCounts.value.inProgress +
+        statusCounts.value.awaitingParts +
+        statusCounts.value.quality
     }
-    activeJobs.value =
-      statusCounts.value.inspection +
-      statusCounts.value.inProgress +
-      statusCounts.value.awaitingParts +
-      statusCounts.value.quality
-    if (analytics?.data?.weekly) {
+    if (canViewFinance.value && analytics?.data?.weekly) {
       collectedPeriod.value = Number(analytics.data.weekly.collected_period || 0)
       outstandingAr.value = Number(analytics.data.weekly.outstanding_ar || 0)
       if (analytics.data.weekly.active_jobs != null) {
@@ -158,7 +168,10 @@ onMounted(async () => {
           <p class="font-display mt-1 text-3xl font-semibold text-black sm:text-4xl">{{ loading ? '—' : vehicleTotal }}</p>
         </div>
       </article>
-      <article class="ab-panel ab-fade-up ab-fade-up-delay-3 flex items-center gap-4 p-4 sm:p-5">
+      <article
+        v-if="canViewFinance"
+        class="ab-panel ab-fade-up ab-fade-up-delay-3 flex items-center gap-4 p-4 sm:p-5"
+      >
         <span class="ab-kpi-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -174,6 +187,24 @@ onMounted(async () => {
           <p class="mt-0.5 text-xs text-black/40">
             AR {{ outstandingAr == null ? '—' : `KES ${money(outstandingAr)}` }}
           </p>
+        </div>
+      </article>
+      <article
+        v-else
+        class="ab-panel ab-fade-up ab-fade-up-delay-3 flex items-center gap-4 p-4 sm:p-5"
+      >
+        <span class="ab-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <rect x="4" y="7" width="16" height="13" rx="2" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-black/45">Workshop focus</p>
+          <p class="font-display mt-1 text-2xl font-semibold text-black sm:text-3xl">
+            {{ loading ? '—' : statusCounts.inProgress }}
+          </p>
+          <p class="mt-0.5 text-xs text-black/40">Jobs in bay right now</p>
         </div>
       </article>
     </section>

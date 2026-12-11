@@ -38,6 +38,10 @@ class Part(Base, TimestampMixin):
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     brand: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     category: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # PART (spares), TOOL, or MACHINERY (bay equipment)
+    item_kind: Mapped[str] = mapped_column(String(20), nullable=False, default="PART", index=True)
+    # For tools/machinery: IN_SERVICE | MAINTENANCE | OUT_OF_SERVICE | RETIRED
+    operational_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True, index=True)
     unit: Mapped[str] = mapped_column(String(20), nullable=False, default="pcs")
     buy_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     sell_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))

@@ -19,6 +19,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/book',
+      name: 'book',
+      component: () => import('@/views/BookAppointmentView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/forgot-password',
       name: 'forgot-password',
       component: () => import('@/views/ForgotPasswordView.vue'),
@@ -56,6 +62,12 @@ const router = createRouter({
           name: 'queues',
           component: () => import('@/views/QueuesView.vue'),
           meta: { anyOf: ['appointments.read', 'appointments.update'] },
+        },
+        {
+          path: 'appointments',
+          name: 'appointments',
+          component: () => import('@/views/AppointmentsView.vue'),
+          meta: { anyOf: ['appointments.read'] },
         },
         {
           path: 'workshop',

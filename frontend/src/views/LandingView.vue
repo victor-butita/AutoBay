@@ -325,16 +325,16 @@ onBeforeUnmount(() => {
         <div class="mt-8 flex flex-wrap gap-3">
           <RouterLink
             class="ab-btn ab-btn-primary !rounded-2xl !px-6 !py-3.5 text-base"
-            :to="{ name: 'login', query: { intent: 'book', redirect: '/portal/appointments' } }"
+            :to="{ name: 'book' }"
           >
             {{ garage?.hero_primary_cta || 'Book a service' }}
           </RouterLink>
-          <RouterLink
+          <a
             class="ab-btn ab-btn-ghost !rounded-2xl !bg-white/70 !px-6 !py-3.5 text-base !backdrop-blur"
-            :to="{ name: 'login', query: { intent: 'track', redirect: '/portal' } }"
+            href="#contact"
           >
-            {{ garage?.hero_secondary_cta || 'Track my vehicle' }}
-          </RouterLink>
+            {{ garage?.hero_secondary_cta || 'Get job updates' }}
+          </a>
         </div>
 
         <div v-if="slides.length" class="mt-10 flex flex-wrap items-center gap-4">
@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
         <RouterLink
           v-for="item in intents"
           :key="item.title"
-          :to="{ name: 'login', query: { intent: item.intent, redirect: item.redirect } }"
+          :to="item.intent === 'book' ? { name: 'book' } : item.redirect?.startsWith('/#') ? item.redirect : { name: 'login', query: { intent: 'staff' } }"
           class="group border-b border-[#e8dfc4] pb-5 transition hover:border-[#d4af37]"
         >
           <p class="font-display text-xl font-semibold group-hover:text-[#b8962d]">{{ item.title }}</p>
@@ -526,7 +526,7 @@ onBeforeUnmount(() => {
             <a class="ab-btn ab-btn-ghost !rounded-2xl" :href="garage.whatsapp_link" target="_blank" rel="noopener">WhatsApp</a>
             <RouterLink
               class="ab-btn ab-btn-dark !rounded-2xl"
-              :to="{ name: 'login', query: { intent: 'book', redirect: '/portal/appointments' } }"
+              :to="{ name: 'book' }"
             >
               Book online
             </RouterLink>

@@ -65,6 +65,8 @@ def _part_out(part: Part) -> PartOut:
         description=part.description,
         brand=part.brand,
         category=part.category,
+        item_kind=getattr(part, "item_kind", None) or "PART",
+        operational_status=getattr(part, "operational_status", None),
         unit=part.unit,
         buy_price=part.buy_price,
         sell_price=part.sell_price,

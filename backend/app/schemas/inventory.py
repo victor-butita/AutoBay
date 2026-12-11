@@ -53,6 +53,11 @@ class PartCreate(BaseModel):
     description: Optional[str] = Field(default=None, max_length=2000)
     brand: Optional[str] = Field(default=None, max_length=100)
     category: Optional[str] = Field(default=None, max_length=80)
+    item_kind: str = Field(default="PART", pattern="^(PART|TOOL|MACHINERY)$")
+    operational_status: Optional[str] = Field(
+        default=None,
+        pattern="^(IN_SERVICE|MAINTENANCE|OUT_OF_SERVICE|RETIRED)$",
+    )
     unit: str = Field(default="pcs", max_length=20)
     buy_price: Decimal = Field(default=Decimal("0.00"), ge=0)
     sell_price: Decimal = Field(default=Decimal("0.00"), ge=0)
@@ -66,6 +71,11 @@ class PartUpdate(BaseModel):
     description: Optional[str] = Field(default=None, max_length=2000)
     brand: Optional[str] = Field(default=None, max_length=100)
     category: Optional[str] = Field(default=None, max_length=80)
+    item_kind: Optional[str] = Field(default=None, pattern="^(PART|TOOL|MACHINERY)$")
+    operational_status: Optional[str] = Field(
+        default=None,
+        pattern="^(IN_SERVICE|MAINTENANCE|OUT_OF_SERVICE|RETIRED)$",
+    )
     unit: Optional[str] = Field(default=None, max_length=20)
     buy_price: Optional[Decimal] = Field(default=None, ge=0)
     sell_price: Optional[Decimal] = Field(default=None, ge=0)
@@ -81,6 +91,8 @@ class PartOut(ORMModel):
     description: Optional[str] = None
     brand: Optional[str] = None
     category: Optional[str] = None
+    item_kind: str = "PART"
+    operational_status: Optional[str] = None
     unit: str
     buy_price: Decimal
     sell_price: Decimal

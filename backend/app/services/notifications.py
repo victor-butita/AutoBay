@@ -109,3 +109,31 @@ def send_purchase_order_email(
             body=body,
         )
     )
+
+
+def send_appointment_confirmation_email(
+    *,
+    to_email: str,
+    customer_name: str,
+    scheduled_start: str,
+    slot_label: str,
+    phone: str,
+) -> None:
+    settings = get_settings()
+    body = (
+        f"Hello {customer_name},\n\n"
+        f"Your AutoBay bay slot is booked.\n"
+        f"When: {scheduled_start}\n"
+        f"Slot: {slot_label}\n\n"
+        f"We will send job progress updates to this email and SMS to {phone}. "
+        f"No customer account is required.\n\n"
+        f"Garage: {settings.app_url.rstrip('/')}\n\n"
+        f"— AutoBay\n"
+    )
+    get_email_provider().send(
+        EmailMessage(
+            to=to_email,
+            subject="AutoBay appointment confirmed",
+            body=body,
+        )
+    )

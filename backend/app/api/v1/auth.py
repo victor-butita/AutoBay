@@ -34,13 +34,13 @@ def register_customer(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
-    enforce_register_rate_limit(request)
-    user = auth_service.register_customer(db, payload)
-    access, refresh = auth_service.issue_tokens(
-        db, user, user_agent=request.headers.get("user-agent")
+    """Customer self-registration is disabled — book as guest with email/phone instead."""
+    from fastapi import HTTPException
+
+    raise HTTPException(
+        status_code=410,
+        detail="Customer accounts are no longer created online. Book at /book with your email and phone for job updates.",
     )
-    db.commit()
-    return TokenResponse(access_token=access, refresh_token=refresh)
 
 
 @router.post("/login", response_model=TokenResponse)

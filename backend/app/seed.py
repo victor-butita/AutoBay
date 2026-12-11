@@ -41,17 +41,34 @@ PERMISSIONS = [
     ("appointments.read", "View appointments"),
     ("appointments.create", "Create appointments"),
     ("appointments.update", "Update appointments"),
-    ("inventory.read", "View parts, stock and suppliers"),
-    ("inventory.manage", "Manage parts catalogue, stock adjustments and suppliers"),
+    ("inventory.read", "View parts, tools, machinery and suppliers"),
+    ("inventory.manage", "Manage catalogue, stock, tools/machinery status and suppliers"),
     ("inventory.issue", "Reserve and issue parts to job cards"),
     ("procurement.read", "View purchase orders and goods receipts"),
     ("procurement.manage", "Create purchase orders and receive goods"),
     ("invoices.read", "View invoices and revenue reports"),
     ("invoices.create", "Create invoices from jobs/quotations"),
     ("payments.create", "Collect cash/bank/M-Pesa payments"),
-    ("analytics.read", "View analytics KPI packs and snapshots"),
+    ("analytics.read", "View operational analytics"),
+    ("finance.read", "View monetary KPIs (collections, AR, revenue)"),
     ("audit.read", "View system audit logs"),
     ("portal.self", "Access own customer portal data"),
+]
+
+OPS_FRONT = [
+    "customers.read",
+    "customers.create",
+    "customers.update",
+    "vehicles.read",
+    "vehicles.create",
+    "vehicles.update",
+    "work_orders.read",
+    "work_orders.create",
+    "work_orders.update",
+    "quotations.read",
+    "appointments.read",
+    "appointments.create",
+    "appointments.update",
 ]
 
 INVENTORY_PERMS = [
@@ -66,6 +83,7 @@ BILLING_PERMS = [
     "invoices.read",
     "invoices.create",
     "payments.create",
+    "finance.read",
 ]
 
 ROLE_PERMISSIONS = {
@@ -76,44 +94,32 @@ ROLE_PERMISSIONS = {
         "staff.update",
         "roles.manage",
         "site.manage",
-        "customers.read",
-        "customers.create",
-        "customers.update",
-        "vehicles.read",
-        "vehicles.create",
-        "vehicles.update",
-        "work_orders.read",
-        "work_orders.create",
-        "work_orders.update",
-        "quotations.read",
+        *OPS_FRONT,
         "quotations.create",
         "quotations.send",
         "quotations.approve",
-        "appointments.read",
-        "appointments.create",
-        "appointments.update",
+        *INVENTORY_PERMS,
+        *BILLING_PERMS,
+        "analytics.read",
+        "audit.read",
+    ],
+    "garage_manager": [
+        "staff.read",
+        "site.manage",
+        *OPS_FRONT,
+        "quotations.create",
+        "quotations.send",
+        "quotations.approve",
         *INVENTORY_PERMS,
         *BILLING_PERMS,
         "analytics.read",
         "audit.read",
     ],
     "service_advisor": [
-        "customers.read",
-        "customers.create",
-        "customers.update",
-        "vehicles.read",
-        "vehicles.create",
-        "vehicles.update",
-        "work_orders.read",
-        "work_orders.create",
-        "work_orders.update",
-        "quotations.read",
+        *OPS_FRONT,
         "quotations.create",
         "quotations.send",
         "quotations.approve",
-        "appointments.read",
-        "appointments.create",
-        "appointments.update",
         "inventory.read",
         "inventory.issue",
         "procurement.read",
@@ -122,14 +128,47 @@ ROLE_PERMISSIONS = {
         "payments.create",
         "analytics.read",
     ],
+    "receptionist": [
+        *OPS_FRONT,
+        "quotations.read",
+        "quotations.create",
+        "quotations.send",
+        "inventory.read",
+        "analytics.read",
+    ],
+    "cashier": [
+        "customers.read",
+        "vehicles.read",
+        "work_orders.read",
+        "inventory.read",
+        "inventory.manage",
+        "inventory.issue",
+        "procurement.read",
+        "procurement.manage",
+        *BILLING_PERMS,
+        "analytics.read",
+    ],
+    "mechanic": [
+        "vehicles.read",
+        "work_orders.read",
+        "work_orders.update",
+        "quotations.read",
+        "inventory.read",
+        "inventory.issue",
+        "appointments.read",
+    ],
     "customer": ["portal.self", "vehicles.read"],
 }
 
 ROLES = [
     ("garage_owner", "Garage Owner", "Business owner with full garage control"),
-    ("garage_admin", "Garage Administrator", "Office administrator"),
+    ("garage_admin", "Garage Administrator", "Office administrator with full module access"),
+    ("garage_manager", "Garage Manager", "Full operational access across modules"),
     ("service_advisor", "Service Advisor", "Front-desk service consultant"),
-    ("customer", "Customer", "Vehicle owner portal user"),
+    ("receptionist", "Receptionist", "Inquiries, vehicle reception and workflow visibility"),
+    ("cashier", "Cashier", "POS, billing and inventory only"),
+    ("mechanic", "Mechanic", "Workshop job cards and parts issue"),
+    ("customer", "Customer", "Legacy portal user (bookings no longer require an account)"),
 ]
 
 
@@ -144,6 +183,8 @@ def seed_reference_data() -> None:
                 permission = Permission(code=code, description=description)
                 db.add(permission)
                 db.flush()
+            else:
+                permission.description = description
             permission_map[code] = permission
 
         role_map = {}
@@ -153,13 +194,15 @@ def seed_reference_data() -> None:
                 role = Role(code=code, name=name, description=description, is_system=True)
                 db.add(role)
                 db.flush()
-            desired = [permission_map[p] for p in ROLE_PERMISSIONS[code]]
+            else:
+                role.name = name
+                role.description = description
+            desired = [permission_map[p] for p in ROLE_PERMISSIONS[code] if p in permission_map]
             role.permissions = desired
             role_map[code] = role
 
         seed_site_settings_if_needed(db)
 
-        # Always keep RBAC definitions current. Demo users/parts only in non-prod when enabled.
         allow_demo = settings.seed_demo_data and not settings.is_production
         if not allow_demo:
             db.commit()
@@ -187,7 +230,7 @@ def seed_reference_data() -> None:
             advisor = User(
                 email=advisor_email,
                 phone="+254700000002",
-                full_name="Service Advisor",
+                full_name="Amina Advisor",
                 hashed_password=hash_password("ChangeMe123!"),
                 is_active=True,
                 is_staff=True,
@@ -200,8 +243,8 @@ def seed_reference_data() -> None:
         if not customer_user:
             customer_user = User(
                 email=customer_email,
-                phone="+254712345678",
-                full_name="Jane Wanjiku",
+                phone="+254711111111",
+                full_name="Jane Customer",
                 hashed_password=hash_password("ChangeMe123!"),
                 is_active=True,
                 is_staff=False,
@@ -209,97 +252,89 @@ def seed_reference_data() -> None:
             )
             db.add(customer_user)
             db.flush()
+            customer = Customer(
+                user_id=customer_user.id,
+                first_name="Jane",
+                last_name="Customer",
+                email=customer_email,
+                phone="+254711111111",
+            )
+            db.add(customer)
+        else:
+            customer = db.scalar(select(Customer).where(Customer.user_id == customer_user.id))
+            if customer and not customer.email:
+                customer.email = customer_email
 
-        customer = db.scalar(select(Customer).where(Customer.user_id == customer_user.id))
-        if not customer:
-            customer = db.scalar(select(Customer).where(Customer.phone == "+254712345678"))
-            if customer:
-                customer.user_id = customer_user.id
-                if not customer.email:
-                    customer.email = customer_email
-            else:
-                customer = Customer(
-                    user_id=customer_user.id,
-                    first_name="Jane",
-                    last_name="Wanjiku",
-                    phone="+254712345678",
-                    email=customer_email,
-                    city="Nairobi",
-                    segment="retail",
-                )
-                db.add(customer)
-
-        supplier = db.scalar(select(Supplier).where(Supplier.name == "Nakuru Autospares"))
+        supplier = db.scalar(select(Supplier).where(Supplier.name == "Nakuru Auto Spares"))
         if not supplier:
             supplier = Supplier(
-                name="Nakuru Autospares",
-                contact_name="Peter Kariuki",
-                phone="+254711000111",
+                name="Nakuru Auto Spares",
+                contact_name="Sales Desk",
                 email="sales@nakuruautospares.example",
-                city="Nakuru",
-                reliability_score=4,
+                phone="+254722000111",
+                city="Nairobi",
             )
             db.add(supplier)
             db.flush()
 
-        sample_parts = [
-            ("BRK-PAD-F", "Front brake pad set", "Brakes", "Bosch", Decimal("4200"), Decimal("6200"), Decimal("12"), Decimal("4")),
-            ("OIL-5W30-4L", "Engine oil 5W-30 4L", "Service", "Total", Decimal("2800"), Decimal("3800"), Decimal("24"), Decimal("6")),
-            ("FIL-OIL-01", "Oil filter", "Service", "Mann", Decimal("450"), Decimal("850"), Decimal("30"), Decimal("8")),
-            ("BAT-12V-70", "Battery 12V 70Ah", "Electrical", "Chloride", Decimal("9800"), Decimal("13500"), Decimal("4"), Decimal("2")),
-        ]
-        for sku, name, category, brand, buy, sell, qty, min_level in sample_parts:
-            part = db.scalar(select(Part).where(Part.sku == sku))
-            if not part:
-                db.add(
-                    Part(
-                        sku=sku,
-                        name=name,
-                        category=category,
-                        brand=brand,
-                        buy_price=buy,
-                        sell_price=sell,
-                        qty_on_hand=qty,
-                        qty_reserved=Decimal("0.00"),
-                        min_level=min_level,
-                        preferred_supplier_id=supplier.id,
-                        unit="pcs",
-                    )
+        oil = db.scalar(select(Part).where(Part.sku == "OIL-5W30-4L"))
+        if not oil:
+            db.add(
+                Part(
+                    sku="OIL-5W30-4L",
+                    name="Engine oil 5W-30 4L",
+                    category="Lubricants",
+                    item_kind="PART",
+                    buy_price=Decimal("1800.00"),
+                    sell_price=Decimal("2500.00"),
+                    qty_on_hand=Decimal("24"),
+                    min_level=Decimal("6"),
+                    preferred_supplier_id=supplier.id if supplier else None,
                 )
-
-        existing_slots = db.scalar(select(AvailabilitySlot.id).limit(1))
-        if not existing_slots:
-            owner = db.scalar(select(User).where(User.email == "owner@autobay.co.ke"))
-            day = (datetime.now(timezone.utc) + timedelta(days=1)).replace(
-                hour=8, minute=0, second=0, microsecond=0
             )
-            for hour, capacity, label in (
-                (8, 2, "Morning bay queue"),
-                (10, 2, "Mid-morning bay"),
-                (13, 3, "Afternoon bay queue"),
-                (15, 2, "Late afternoon bay"),
-            ):
-                starts = day.replace(hour=hour)
+        lift = db.scalar(select(Part).where(Part.sku == "BAY-LIFT-01"))
+        if not lift:
+            db.add(
+                Part(
+                    sku="BAY-LIFT-01",
+                    name="Two-post lift Bay 1",
+                    category="Machinery",
+                    item_kind="MACHINERY",
+                    operational_status="IN_SERVICE",
+                    unit="unit",
+                    buy_price=Decimal("0"),
+                    sell_price=Decimal("0"),
+                    qty_on_hand=Decimal("1"),
+                    min_level=Decimal("0"),
+                )
+            )
+
+        slot_count = db.scalar(select(AvailabilitySlot.id).limit(1))
+        if not slot_count:
+            owner = db.scalar(select(User).where(User.email == "owner@autobay.co.ke"))
+            tomorrow = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            for hour in (8, 10, 13, 15):
+                start = tomorrow.replace(hour=hour)
                 db.add(
                     AvailabilitySlot(
-                        starts_at=starts,
-                        ends_at=starts + timedelta(hours=1),
-                        capacity=capacity,
-                        service_category="General service",
+                        starts_at=start,
+                        ends_at=start + timedelta(hours=1),
+                        capacity=2,
+                        label=f"Bay queue {hour:02d}:00",
                         status="OPEN",
-                        label=label,
                         created_by_id=owner.id if owner else None,
                     )
                 )
 
         db.commit()
+        logger.info("Demo seed complete")
+        print("  owner@autobay.co.ke / ChangeMe123!")
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
 
 if __name__ == "__main__":
     seed_reference_data()
-    print("Seed complete.")
-    print("  owner@autobay.co.ke / ChangeMe123!")
-    print("  advisor@autobay.co.ke / ChangeMe123!")
-    print("  jane@example.com / ChangeMe123! (customer portal)")

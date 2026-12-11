@@ -24,6 +24,7 @@ type NavItem = {
 const allNav: NavItem[] = [
   { name: 'Dashboard', to: '/app', match: ['dashboard'], icon: '⌂' },
   { name: 'Reception', to: '/app/reception', match: ['reception'], icon: '⇢', anyOf: ['work_orders.create'] },
+  { name: 'Appointments', to: '/app/appointments', match: ['appointments'], icon: '◷', anyOf: ['appointments.read'] },
   { name: 'Queues', to: '/app/queues', match: ['queues'], icon: '▦', anyOf: ['appointments.read', 'appointments.update'] },
   { name: 'Workshop', to: '/app/workshop', match: ['workshop'], icon: '⚙', anyOf: ['work_orders.read'] },
   { name: 'Job cards', to: '/app/jobs', match: ['jobs', 'job-detail'], icon: '☰', anyOf: ['work_orders.read'] },

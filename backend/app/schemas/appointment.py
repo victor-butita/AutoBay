@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from app.schemas.common import ORMModel
 
@@ -21,6 +21,20 @@ class AppointmentCreate(BaseModel):
 class AppointmentRequest(BaseModel):
     availability_slot_id: int
     vehicle_id: Optional[int] = None
+    service_category: Optional[str] = Field(default=None, max_length=80)
+    customer_notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class GuestAppointmentRequest(BaseModel):
+    """Book without creating a customer login account."""
+
+    availability_slot_id: int
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    phone: str = Field(min_length=9, max_length=30)
+    vehicle_registration: Optional[str] = Field(default=None, max_length=40)
+    vehicle_make: Optional[str] = Field(default=None, max_length=80)
+    vehicle_model: Optional[str] = Field(default=None, max_length=80)
     service_category: Optional[str] = Field(default=None, max_length=80)
     customer_notes: Optional[str] = Field(default=None, max_length=2000)
 
