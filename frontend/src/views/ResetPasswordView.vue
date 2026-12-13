@@ -45,22 +45,22 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="relative flex min-h-[100dvh] items-center justify-center px-4 py-8 sm:py-10">
     <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(212,175,55,0.1),transparent_42%),#fcfbf8]" />
     <div class="relative z-10 w-full max-w-md overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-white shadow-[0_30px_60px_-36px_rgba(26,26,26,0.2)]">
-      <div class="border-b border-[#e8dfc4] bg-[#faf7f0] px-6 py-7">
-        <h1 class="font-display text-3xl font-semibold text-black">Set a new password</h1>
+      <div class="border-b border-[#e8dfc4] bg-[#faf7f0] px-5 py-6 sm:px-6 sm:py-7">
+        <h1 class="font-display text-[1.7rem] font-semibold text-black sm:text-3xl">Set a new password</h1>
         <p class="mt-2 text-sm text-black/55">Choose a password you’ll use to sign back in.</p>
       </div>
 
-      <div v-if="done" class="space-y-4 px-6 py-6">
+      <div v-if="done" class="space-y-4 px-5 py-6 sm:px-6">
         <p class="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Password updated.</p>
         <button class="ab-btn ab-btn-primary w-full" type="button" @click="router.push({ name: 'login' })">
           Sign in
         </button>
       </div>
 
-      <form v-else class="space-y-4 px-6 py-6" @submit.prevent="onSubmit">
+      <form v-else class="space-y-4 px-5 py-6 sm:px-6" @submit.prevent="onSubmit">
         <div v-if="!route.query.token">
           <label class="ab-label" for="token">Reset token</label>
           <input id="token" v-model="form.token" class="ab-input" required />

@@ -158,7 +158,32 @@ onMounted(() => void loadCustomers())
       </div>
       <p v-if="error" class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error }}</p>
       <p v-if="loading" class="mt-4 text-sm text-ink-500">Loading…</p>
-      <div v-else class="ab-table-wrap mt-4">
+      <div v-else class="mt-4 space-y-3 md:hidden">
+        <article v-for="customer in items" :key="`m-${customer.id}`" class="rounded-2xl border border-[#e8dfc4] bg-white p-3">
+          <div class="flex items-start gap-3">
+            <input class="mt-1" type="checkbox" :checked="isSelected(customer.id)" @change="toggle(customer.id)" />
+            <button
+              class="min-w-0 flex-1 text-left"
+              type="button"
+              @click="router.push({ name: 'customer-detail', params: { id: customer.id } })"
+            >
+              <p class="font-semibold text-ink-950">{{ customer.full_name }}</p>
+              <p class="mt-0.5 text-sm text-black/60">{{ customer.phone }}</p>
+              <p class="mt-0.5 text-sm text-black/50">
+                {{ customer.city || 'No city' }} · {{ customer.vehicle_count }} vehicle{{ customer.vehicle_count === 1 ? '' : 's' }}
+              </p>
+              <span
+                class="mt-2 inline-flex rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide"
+                :class="customer.is_active ? 'bg-[#1a3a1f]/10 text-[#1a3a1f]' : 'bg-black/10 text-black/45'"
+              >
+                {{ customer.is_active ? 'Active' : 'Archived' }}
+              </span>
+            </button>
+          </div>
+        </article>
+        <p v-if="!items.length" class="py-10 text-center text-ink-500">No customers found.</p>
+      </div>
+      <div v-if="!loading" class="ab-table-wrap mt-4 hidden md:block">
         <table class="ab-table">
           <thead>
             <tr>

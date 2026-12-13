@@ -386,28 +386,28 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="min-w-0 space-y-5">
     <PageHero
       eyebrow="Reports"
       title="Analytics"
       subtitle="Business reports, staff performance, finance detail, charts and audit trail."
     >
       <template #actions>
-        <div class="flex flex-wrap items-end gap-2">
-          <div>
+        <div class="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
+          <div class="min-w-0">
             <label class="ab-label !mb-1">From</label>
             <input
               v-model="startDate"
-              class="ab-input !w-auto !rounded-xl !py-2"
+              class="ab-input w-full !rounded-xl !py-2 sm:!w-auto"
               type="date"
               @change="preset = 'custom'"
             />
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="ab-label !mb-1">To</label>
             <input
               v-model="endDate"
-              class="ab-input !w-auto !rounded-xl !py-2"
+              class="ab-input w-full !rounded-xl !py-2 sm:!w-auto"
               type="date"
               @change="preset = 'custom'"
             />
@@ -489,8 +489,8 @@ onMounted(() => {
           </article>
         </section>
 
-        <section class="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-          <article class="ab-panel p-5">
+        <section class="grid min-w-0 gap-4 xl:grid-cols-[1.4fr_1fr]">
+          <article class="ab-panel min-w-0 max-w-full p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 class="font-display text-xl font-semibold">Revenue trend</h2>
@@ -501,7 +501,8 @@ onMounted(() => {
                 <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#1a3a1f]" /> Collected</span>
               </div>
             </div>
-            <div class="mt-5 flex h-48 items-end gap-1.5 sm:gap-2">
+            <div class="mt-5 max-w-full overflow-x-auto overscroll-x-contain pb-1">
+            <div class="flex h-48 min-w-[34rem] items-end gap-1.5 sm:min-w-0 sm:gap-2">
               <div
                 v-for="point in bundle.series"
                 :key="point.date"
@@ -522,9 +523,10 @@ onMounted(() => {
                 <p class="truncate text-[10px] text-black/40">{{ shortDay(point.date) }}</p>
               </div>
             </div>
+            </div>
           </article>
 
-          <article class="ab-panel space-y-4 p-5">
+          <article class="ab-panel min-w-0 space-y-4 p-4 sm:p-5">
             <div>
               <h2 class="font-display text-xl font-semibold">Floor pressure</h2>
               <p class="text-sm text-black/50">WIP {{ bundle.operations.wip_job_count }} · Ready {{ bundle.operations.ready_for_collection }}</p>
@@ -656,7 +658,7 @@ onMounted(() => {
           </article>
         </section>
 
-        <section class="ab-panel overflow-hidden">
+        <section class="ab-panel min-w-0 overflow-hidden">
           <div class="border-b border-[#e8dfc4] px-5 py-4">
             <h2 class="font-display text-xl font-semibold">Invoices in period</h2>
             <p class="text-sm text-black/50">{{ bundle.invoices.length }} invoices</p>
@@ -692,7 +694,7 @@ onMounted(() => {
           </div>
         </section>
 
-        <section class="ab-panel overflow-hidden">
+        <section class="ab-panel min-w-0 overflow-hidden">
           <div class="border-b border-[#e8dfc4] px-5 py-4">
             <h2 class="font-display text-xl font-semibold">Payments ledger</h2>
           </div>

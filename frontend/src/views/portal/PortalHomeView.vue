@@ -181,7 +181,7 @@ onMounted(async () => {
           <button
             v-for="job in activeJobs"
             :key="job.id"
-            class="flex w-full items-start justify-between gap-4 px-4 py-4 text-left transition hover:bg-[#faf7f0] sm:px-5"
+            class="flex w-full items-start justify-between gap-3 px-4 py-4 text-left transition hover:bg-[#faf7f0] sm:gap-4 sm:px-5"
             type="button"
             @click="router.push({ name: 'portal-job', params: { id: job.id } })"
           >

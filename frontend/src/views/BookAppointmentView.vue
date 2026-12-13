@@ -232,12 +232,12 @@ onMounted(() => {
 
 <template>
   <div class="min-h-screen bg-[#fcfbf8] text-black">
-    <header class="sticky top-0 z-20 border-b border-[#e8dfc4] bg-white/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <RouterLink to="/" class="no-underline">
+    <header class="sticky top-0 z-20 border-b border-[#e8dfc4] bg-white/90 backdrop-blur" style="padding-top: env(safe-area-inset-top)">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+        <RouterLink to="/" class="min-w-0 no-underline">
           <BrandMark size="sm" :subtitle="site.publicConfig?.city ? `${site.publicConfig.city} · Book a bay` : 'Book a bay slot'" />
         </RouterLink>
-        <div class="flex items-center gap-3">
+        <div class="flex shrink-0 items-center gap-3">
           <a
             v-if="site.publicConfig?.phone_tel"
             class="hidden text-sm font-semibold text-black/55 hover:text-black sm:inline"
@@ -252,10 +252,10 @@ onMounted(() => {
       </div>
     </header>
 
-    <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <main class="mx-auto max-w-6xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-10">
       <div class="max-w-2xl">
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#b8962d]">No account needed</p>
-        <h1 class="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Book a service</h1>
+        <h1 class="font-display mt-2 text-[1.85rem] font-semibold tracking-tight sm:text-4xl">Book a service</h1>
         <p class="mt-2 text-black/55">
           Choose an open bay time and leave your contact details. Progress updates go to your email and SMS.
         </p>
@@ -268,14 +268,14 @@ onMounted(() => {
         <RouterLink class="ab-btn ab-btn-primary mt-5 inline-flex !rounded-2xl" to="/">Back to home</RouterLink>
       </div>
 
-      <form v-else class="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]" @submit.prevent="submit">
-        <section class="rounded-[1.5rem] border border-[#e8dfc4] bg-white p-5 shadow-[0_18px_40px_-32px_rgba(26,26,26,0.35)] sm:p-6">
-          <div class="flex items-center justify-between gap-2">
-            <div>
+      <form v-else class="mt-6 grid min-w-0 items-start gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]" @submit.prevent="submit">
+        <section class="min-w-0 max-w-full overflow-hidden rounded-[1.5rem] border border-[#e8dfc4] bg-white p-4 shadow-[0_18px_40px_-32px_rgba(26,26,26,0.35)] sm:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
               <h2 class="font-display text-xl font-semibold">Available slots</h2>
               <p class="mt-1 text-sm text-black/45">Pick a day, then a time that still has space.</p>
             </div>
-            <button class="text-xs font-bold uppercase tracking-wide text-[#b8962d]" type="button" @click="loadSlots">
+            <button class="shrink-0 pt-1 text-xs font-bold uppercase tracking-wide text-[#b8962d]" type="button" @click="loadSlots">
               Refresh
             </button>
           </div>
@@ -286,12 +286,12 @@ onMounted(() => {
             No open slots right now. Call the workshop or try again later.
           </p>
           <template v-else>
-            <div class="mt-5 flex gap-2 overflow-x-auto pb-1">
+            <div class="mt-5 flex max-w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch]">
               <button
                 v-for="day in days"
                 :key="day.label"
                 type="button"
-                class="shrink-0 rounded-full border px-3 py-2 text-sm font-semibold transition"
+                class="min-h-11 shrink-0 rounded-full border px-3 py-2 text-sm font-semibold transition"
                 :class="
                   selectedDay === day.label
                     ? 'border-[#d4af37] bg-[#d4af37] text-black'
@@ -326,7 +326,7 @@ onMounted(() => {
           </template>
         </section>
 
-        <section class="rounded-[1.5rem] border border-[#e8dfc4] bg-white p-5 shadow-[0_18px_40px_-32px_rgba(26,26,26,0.35)] sm:p-6">
+        <section class="min-w-0 max-w-full rounded-[1.5rem] border border-[#e8dfc4] bg-white p-4 shadow-[0_18px_40px_-32px_rgba(26,26,26,0.35)] sm:p-6">
           <h2 class="font-display text-xl font-semibold">Your details</h2>
           <p v-if="selectedSlot" class="mt-1 text-sm text-black/50">Selected: {{ slotSummary(selectedSlot) }}</p>
           <p v-else class="mt-1 text-sm text-black/50">Select a slot to continue.</p>
@@ -383,7 +383,7 @@ onMounted(() => {
                   v-for="service in SERVICES"
                   :key="service"
                   type="button"
-                  class="rounded-full border px-3 py-1.5 text-sm font-semibold transition"
+                  class="min-h-10 rounded-full border px-3 py-2 text-sm font-semibold transition"
                   :class="
                     form.service_category === service
                       ? 'border-[#d4af37] bg-[#f7f3e8] text-black'

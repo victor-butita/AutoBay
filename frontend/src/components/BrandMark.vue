@@ -30,7 +30,7 @@ const initials = computed(() => {
 </script>
 
 <template>
-  <div class="flex items-center gap-3">
+  <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
     <div
       class="flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#d4af37] font-display font-bold text-black shadow-sm"
       :class="box"
@@ -38,16 +38,16 @@ const initials = computed(() => {
       <img v-if="site.logoUrl" :src="site.logoUrl" :alt="site.brand" class="h-full w-full object-cover" />
       <span v-else>{{ initials }}</span>
     </div>
-    <div v-if="showText">
+    <div v-if="showText" class="min-w-0">
       <p
-        class="font-display text-lg font-semibold leading-tight tracking-tight"
+        class="font-display truncate text-base font-semibold leading-tight tracking-tight sm:text-lg"
         :class="tone === 'light' ? 'text-[#f7f3e8]' : 'text-black'"
       >
         {{ site.brand }}
       </p>
       <p
         v-if="subtitle !== null"
-        class="text-xs font-medium"
+        class="truncate text-xs font-medium"
         :class="tone === 'light' ? 'text-[#e8c547]/85' : 'text-[#b8962d]'"
       >
         {{ subtitle }}

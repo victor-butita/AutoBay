@@ -247,7 +247,35 @@ onMounted(() => {
 
     <section v-else class="space-y-3">
       <h2 class="font-display text-xl font-semibold">Published slots</h2>
-      <div v-if="slots.length" class="overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white">
+      <div v-if="slots.length" class="space-y-3 md:hidden">
+        <article v-for="slot in slots" :key="`m-${slot.id}`" class="rounded-2xl border border-[#e8dfc4] bg-white p-4">
+          <p class="font-semibold text-black">{{ new Date(slot.starts_at).toLocaleString() }}</p>
+          <p class="text-xs text-black/45">→ {{ new Date(slot.ends_at).toLocaleTimeString() }}</p>
+          <p class="mt-2 font-medium">{{ slot.label || '—' }}</p>
+          <p class="text-xs text-black/45">{{ slot.service_category || 'Any service' }}</p>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-semibold">{{ slot.booked_count }} / {{ slot.capacity }} · {{ slot.remaining }} left</p>
+            <StatusBadge :status="slot.status" />
+          </div>
+          <button
+            v-if="slot.status === 'OPEN'"
+            class="ab-btn ab-btn-ghost mt-3 w-full !rounded-xl !px-3 !py-2 text-xs"
+            type="button"
+            @click="setStatus(slot, 'CLOSED')"
+          >
+            Close
+          </button>
+          <button
+            v-else
+            class="ab-btn ab-btn-ghost mt-3 w-full !rounded-xl !px-3 !py-2 text-xs"
+            type="button"
+            @click="setStatus(slot, 'OPEN')"
+          >
+            Reopen
+          </button>
+        </article>
+      </div>
+      <div v-if="slots.length" class="hidden overflow-x-auto rounded-[1.25rem] border border-[#e8dfc4] bg-white md:block">
         <table class="w-full text-left text-sm">
           <thead class="border-b border-[#efe6cf] bg-[#faf7f0] text-xs uppercase tracking-wide text-black/45">
             <tr>

@@ -211,8 +211,8 @@ onBeforeUnmount(() => {
 
     <div class="relative z-10 mx-auto grid min-h-screen max-w-6xl lg:grid-cols-[1.1fr_0.9fr]">
       <!-- Brand + workshop carousel -->
-      <aside class="flex flex-col gap-5 px-6 pt-7 pb-4 sm:px-10 lg:py-12">
-        <RouterLink to="/" class="inline-flex items-center gap-3 no-underline">
+      <aside class="flex min-w-0 flex-col gap-5 px-4 pt-6 pb-4 sm:px-10 lg:py-12">
+        <RouterLink to="/" class="inline-flex min-w-0 items-center gap-3 no-underline">
           <BrandMark
             size="lg"
             tone="dark"
@@ -322,9 +322,9 @@ onBeforeUnmount(() => {
       </aside>
 
       <!-- Auth card -->
-      <section class="flex items-stretch px-4 pb-6 sm:px-8 sm:pb-10 lg:items-center lg:pr-10 lg:pb-12">
-        <div class="w-full overflow-hidden rounded-[1.75rem] border border-[#e8dfc4] bg-white shadow-[0_30px_60px_-36px_rgba(26,26,26,0.28)]">
-          <div class="px-6 pt-6 sm:px-8 sm:pt-7">
+      <section class="flex min-w-0 items-stretch px-4 pb-8 sm:px-8 sm:pb-10 lg:items-center lg:pr-10 lg:pb-12">
+        <div class="w-full min-w-0 overflow-hidden rounded-[1.75rem] border border-[#e8dfc4] bg-white shadow-[0_30px_60px_-36px_rgba(26,26,26,0.28)]">
+          <div class="px-5 pt-6 sm:px-8 sm:pt-7">
             <div class="flex items-center justify-between gap-3">
               <p class="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-[#b8962d]">
                 {{ isStaffIntent ? 'Staff' : 'Sign in' }}
@@ -336,19 +336,19 @@ onBeforeUnmount(() => {
                 ← Home
               </RouterLink>
             </div>
-            <h1 class="font-display mt-2 text-[1.75rem] font-semibold tracking-tight text-black sm:mt-3 sm:text-[2rem]">
+            <h1 class="font-display mt-2 text-[1.55rem] font-semibold tracking-tight text-black sm:mt-3 sm:text-[2rem]">
               {{ headline }}
             </h1>
             <p class="mt-1.5 text-sm leading-relaxed text-black/55 sm:mt-2">{{ subtitle }}</p>
           </div>
 
-          <div v-if="!isStaffIntent" class="mx-6 mt-5 rounded-2xl border border-[#e8dfc4] bg-[#faf7f0] px-4 py-3 text-sm text-black/60 sm:mx-8">
+          <div v-if="!isStaffIntent" class="mx-5 mt-5 rounded-2xl border border-[#e8dfc4] bg-[#faf7f0] px-4 py-3 text-sm text-black/60 sm:mx-8">
             Customers book without an account.
             <RouterLink class="font-semibold text-[#b8962d]" :to="{ name: 'book' }">See available slots</RouterLink>
             — updates arrive by email and SMS.
           </div>
 
-          <form class="space-y-4 px-6 py-6 sm:px-8 sm:pb-8" @submit.prevent="onSubmit">
+          <form class="space-y-4 px-5 py-6 sm:px-8 sm:pb-8" @submit.prevent="onSubmit">
             <div>
               <label class="ab-label" for="email">Email</label>
               <input

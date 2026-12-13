@@ -354,7 +354,39 @@ onMounted(() => void load())
         </button>
       </form>
 
-      <div class="overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white">
+      <div class="space-y-3 md:hidden">
+        <article v-for="user in users" :key="`m-${user.id}`" class="rounded-2xl border border-[#e8dfc4] bg-white p-4">
+          <div class="flex items-start gap-3">
+            <input class="mt-1" type="checkbox" :checked="isSelected(user.id)" @change="toggle(user.id)" />
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold">{{ user.full_name }}</p>
+              <p class="break-all text-xs text-black/45">{{ user.email }}</p>
+              <p v-if="user.phone" class="text-xs text-black/45">{{ user.phone }}</p>
+              <div class="mt-2 flex flex-wrap gap-1">
+                <span
+                  v-for="role in user.roles"
+                  :key="role"
+                  class="rounded-full bg-[#f7f3e8] px-2 py-0.5 text-[11px] font-semibold text-black/70"
+                >
+                  {{ role.replaceAll('_', ' ') }}
+                </span>
+              </div>
+              <div class="mt-2">
+                <StatusBadge :status="user.is_active ? 'ACTIVE' : 'INACTIVE'" />
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button class="ab-btn ab-btn-ghost !rounded-xl !px-3 !py-1.5 text-xs" type="button" @click="resetFor = user">
+                  Reset password
+                </button>
+                <button class="ab-btn ab-btn-ghost !rounded-xl !px-3 !py-1.5 text-xs" type="button" @click="toggleActive(user)">
+                  {{ user.is_active ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="hidden overflow-x-auto rounded-[1.25rem] border border-[#e8dfc4] bg-white md:block">
         <table class="w-full text-left text-sm">
           <thead class="border-b border-[#efe6cf] bg-[#faf7f0] text-xs uppercase tracking-wide text-black/45">
             <tr>

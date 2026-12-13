@@ -526,7 +526,42 @@ onMounted(() => void load())
           />
         </div>
         <p v-if="loading" class="mt-4 text-sm text-black/50">Loading…</p>
-        <div v-else class="ab-table-wrap mt-4">
+        <div v-else class="mt-4 space-y-3 md:hidden">
+          <article
+            v-for="part in parts"
+            :key="`m-${part.id}`"
+            class="rounded-2xl border border-[#e8dfc4] p-3"
+            :class="part.is_low_stock ? 'bg-rose-50/40' : 'bg-white'"
+          >
+            <div class="flex items-start gap-3">
+              <input class="mt-1" type="checkbox" :checked="isPartSelected(part.id)" @change="togglePart(part.id)" />
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold">{{ part.name }}</p>
+                <p class="text-xs text-black/45">{{ part.sku }} · {{ part.item_kind || 'PART' }}</p>
+                <p class="mt-1 text-sm text-black/60">
+                  On hand {{ part.qty_on_hand }} · Available {{ part.qty_available }} · Min {{ part.min_level }}
+                </p>
+                <p class="mt-0.5 text-sm font-semibold">Sell {{ Number(part.sell_price).toLocaleString() }}</p>
+                <p v-if="part.is_low_stock" class="text-xs font-semibold text-rose-600">Low stock</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <button class="rounded-full bg-[#d4af37] px-2.5 py-1.5 text-[0.7rem] font-bold" type="button" @click="openEdit(part)">Edit</button>
+                  <button class="rounded-full border border-[#e8dfc4] bg-white px-2.5 py-1.5 text-[0.7rem] font-bold text-black/70" type="button" @click="openAdjust(part)">Adjust</button>
+                  <button class="rounded-full border border-[#e8dfc4] bg-white px-2.5 py-1.5 text-[0.7rem] font-bold text-black/70" type="button" @click="openHistory(part)">History</button>
+                  <button
+                    v-if="part.is_low_stock"
+                    class="rounded-full bg-rose-700 px-2.5 py-1.5 text-[0.7rem] font-bold text-white"
+                    type="button"
+                    @click="goReorder([part.id])"
+                  >
+                    Reorder
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+          <p v-if="!parts.length" class="py-10 text-center text-black/45">No parts match.</p>
+        </div>
+        <div v-if="!loading" class="ab-table-wrap mt-4 hidden md:block">
           <table class="ab-table">
             <thead>
               <tr>

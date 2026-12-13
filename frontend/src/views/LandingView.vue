@@ -271,9 +271,11 @@ onBeforeUnmount(() => {
       @focusout="paused = false"
     >
       <header class="absolute inset-x-0 top-0 z-30">
-        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-          <BrandMark :subtitle="`${garage.city} · ${garage.area}`" />
-          <div class="flex items-center gap-2">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+          <div class="min-w-0">
+            <BrandMark :subtitle="`${garage.city} · ${garage.area}`" />
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
             <a
               class="hidden rounded-full px-3 py-2 text-sm font-semibold text-black/70 hover:text-black lg:inline"
               :href="`tel:${garage.phone_tel}`"
@@ -312,8 +314,8 @@ onBeforeUnmount(() => {
       <div class="absolute inset-0 bg-gradient-to-t from-[#fcfbf8]/95 via-transparent to-[#fcfbf8]/35" />
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_85%_30%,rgba(232,197,71,0.2),transparent_42%)]" />
 
-      <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-24 pt-28 sm:px-6 sm:pb-28">
-        <p class="font-display text-5xl font-semibold tracking-tight text-black sm:text-6xl lg:text-7xl">
+      <div class="relative mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-16 pt-28 sm:px-6 sm:pb-28">
+        <p class="font-display text-[2.35rem] font-semibold leading-tight tracking-tight text-black sm:text-6xl lg:text-7xl">
           {{ site.brand }}
         </p>
         <h1 class="mt-4 max-w-xl font-display text-2xl font-semibold leading-tight text-black sm:text-3xl">
@@ -322,15 +324,15 @@ onBeforeUnmount(() => {
         <p class="mt-3 max-w-lg text-base text-black/60 sm:text-lg">
           {{ current?.caption || garage?.tagline }}
         </p>
-        <div class="mt-8 flex flex-wrap gap-3">
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <RouterLink
-            class="ab-btn ab-btn-primary !rounded-2xl !px-6 !py-3.5 text-base"
+            class="ab-btn ab-btn-primary w-full !rounded-2xl !px-6 !py-3.5 text-base sm:w-auto"
             :to="{ name: 'book' }"
           >
             {{ garage?.hero_primary_cta || 'Book a service' }}
           </RouterLink>
           <a
-            class="ab-btn ab-btn-ghost !rounded-2xl !bg-white/70 !px-6 !py-3.5 text-base !backdrop-blur"
+            class="ab-btn ab-btn-ghost w-full !rounded-2xl !bg-white/70 !px-6 !py-3.5 text-base !backdrop-blur sm:w-auto"
             href="#contact"
           >
             {{ garage?.hero_secondary_cta || 'Get job updates' }}

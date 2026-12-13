@@ -318,8 +318,8 @@ onBeforeUnmount(() => {
           v-if="items.length"
           class="divide-y divide-[#efe6cf] overflow-hidden rounded-[1.25rem] border border-[#e8dfc4] bg-white"
         >
-          <article v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 px-4 py-4 sm:px-5">
-            <div>
+          <article v-for="item in items" :key="item.id" class="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5">
+            <div class="min-w-0">
               <p class="font-semibold text-black">{{ new Date(item.scheduled_start).toLocaleString() }}</p>
               <p class="mt-1 text-sm text-black/55">
                 {{ item.slot_label || item.service_category || 'Service' }}

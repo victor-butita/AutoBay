@@ -65,7 +65,7 @@ onMounted(async () => {
           <button
             v-for="inv in open"
             :key="inv.id"
-            class="flex w-full items-start justify-between gap-4 px-4 py-4 text-left hover:bg-[#faf7f0] sm:px-5"
+            class="flex w-full items-start justify-between gap-3 px-4 py-4 text-left hover:bg-[#faf7f0] sm:px-5"
             type="button"
             @click="router.push({ name: 'portal-invoice', params: { id: inv.id } })"
           >
@@ -75,7 +75,7 @@ onMounted(async () => {
                 {{ inv.job_card_number }} · {{ inv.vehicle_registration }}
               </p>
             </div>
-            <div class="text-right">
+            <div class="shrink-0 text-right">
               <p class="font-display text-lg font-semibold tabular-nums">KES {{ money(inv.balance_due) }}</p>
               <div class="mt-2 flex justify-end"><StatusBadge :status="inv.status" /></div>
             </div>

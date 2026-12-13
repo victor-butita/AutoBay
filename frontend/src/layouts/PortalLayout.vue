@@ -66,7 +66,7 @@ onMounted(() => {
           </RouterLink>
         </nav>
 
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <div class="hidden text-right sm:block">
             <p class="text-sm font-semibold text-black">{{ auth.user?.full_name }}</p>
             <p class="text-xs text-black/45">Customer</p>
