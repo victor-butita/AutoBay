@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -121,6 +122,56 @@ def list_appointments(
         .limit(page_size)
     ).all()
     return [_to_out(row) for row in rows], total
+
+
+NAIROBI = ZoneInfo("Africa/Nairobi")
+
+
+def ensure_upcoming_slots(db: Session, *, days: int = 10) -> int:
+    """Publish default weekday bay slots when the public calendar has nothing bookable."""
+    existing, _ = list_slots(db, page=1, page_size=1, bookable_only=True)
+    if existing:
+        return 0
+
+    now = datetime.now(timezone.utc)
+    local_today = datetime.now(NAIROBI).date()
+    weekday_hours = (8, 9, 10, 11, 13, 14, 15, 16)
+    saturday_hours = (8, 9, 10, 11, 13, 14)
+    created = 0
+
+    for offset in range(0, days + 1):
+        day = local_today + timedelta(days=offset)
+        if day.weekday() == 6:
+            continue
+        hours = saturday_hours if day.weekday() == 5 else weekday_hours
+        for hour in hours:
+            start_local = datetime(day.year, day.month, day.day, hour, 0, tzinfo=NAIROBI)
+            start = start_local.astimezone(timezone.utc)
+            if start <= now + timedelta(minutes=30):
+                continue
+            end = start + timedelta(hours=1)
+            clash = db.scalar(
+                select(AvailabilitySlot.id).where(
+                    AvailabilitySlot.starts_at >= start - timedelta(minutes=1),
+                    AvailabilitySlot.starts_at <= start + timedelta(minutes=1),
+                )
+            )
+            if clash:
+                continue
+            db.add(
+                AvailabilitySlot(
+                    starts_at=start,
+                    ends_at=end,
+                    capacity=2,
+                    status="OPEN",
+                    label=f"Bay {start_local.strftime('%H:%M')}",
+                    service_category="General service",
+                )
+            )
+            created += 1
+    if created:
+        db.flush()
+    return created
 
 
 def list_slots(
@@ -379,13 +430,13 @@ def guest_book_appointment(db: Session, payload: GuestAppointmentRequest) -> App
     vehicle_id = None
     reg = (payload.vehicle_registration or "").strip().upper()
     if reg:
-        vehicle = db.scalar(
-            select(Vehicle).where(
-                Vehicle.customer_id == customer.id,
-                Vehicle.registration_number == reg,
-            )
-        )
-        if not vehicle:
+        vehicle = db.scalar(select(Vehicle).where(Vehicle.registration_number == reg))
+        if vehicle:
+            if payload.vehicle_make:
+                vehicle.make = payload.vehicle_make
+            if payload.vehicle_model:
+                vehicle.model = payload.vehicle_model
+        else:
             vehicle = Vehicle(
                 customer_id=customer.id,
                 registration_number=reg,
